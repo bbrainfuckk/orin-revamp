@@ -14,10 +14,10 @@ export const socialCapabilities: Record<SocialProvider, { label: string; connect
   instagram: { label: 'Instagram', connection: 'oauth', availability: 'app_review' },
   tiktok: { label: 'TikTok', connection: 'oauth', availability: 'app_review' },
   youtube: { label: 'YouTube', connection: 'oauth', availability: 'app_review' },
-  linkedin: { label: 'LinkedIn', connection: 'oauth', availability: 'app_review' },
-  threads: { label: 'Threads', connection: 'oauth', availability: 'app_review' },
+  linkedin: { label: 'LinkedIn', connection: 'token', availability: 'ready' },
+  threads: { label: 'Threads', connection: 'token', availability: 'ready' },
   pinterest: { label: 'Pinterest', connection: 'oauth', availability: 'app_review' },
-  x: { label: 'X', connection: 'oauth', availability: 'app_review' },
+  x: { label: 'X', connection: 'token', availability: 'ready' },
   google_business: { label: 'Google Business Profile', connection: 'oauth', availability: 'app_review' },
   reddit: { label: 'Reddit', connection: 'oauth', availability: 'written_approval' },
   bluesky: { label: 'Bluesky', connection: 'token', availability: 'ready' },
@@ -70,6 +70,16 @@ export function validateSocialCredential(provider: unknown, input: unknown) {
     const appPassword = cleanText(values.appPassword, 100);
     if (!/^[a-z0-9][a-z0-9.-]+\.[a-z]{2,}$/.test(handle) || appPassword.length < 8) throw new Error('INVALID_CONNECTION');
     return { handle, appPassword };
+  }
+  if (provider === 'threads' || provider === 'linkedin') {
+    const accessToken = cleanText(values.accessToken, 2_000);
+    if (accessToken.length < 20 || /\s/.test(accessToken)) throw new Error('INVALID_CONNECTION');
+    return { accessToken };
+  }
+  if (provider === 'x') {
+    const [apiKey, apiSecret, accessToken, accessTokenSecret] = ['apiKey', 'apiSecret', 'accessToken', 'accessTokenSecret'].map((name) => cleanText(values[name], 300));
+    if ([apiKey, apiSecret, accessToken, accessTokenSecret].some((key) => key.length < 15 || /\s/.test(key))) throw new Error('INVALID_CONNECTION');
+    return { apiKey, apiSecret, accessToken, accessTokenSecret };
   }
   throw new Error('MANAGED_OAUTH_REQUIRED');
 }

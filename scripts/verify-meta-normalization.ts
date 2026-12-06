@@ -58,6 +58,17 @@ assert.equal(instagram[0].routeId, 'meta_instagram_instagram_400');
 assert.equal(instagram[0].body, 'Shared photo');
 assert.equal(instagram[0].providerAccountId, 'instagram_400');
 assert.equal(instagram[0].providerUserId, 'customer_500');
+assert.equal(instagram[0].audioUrl, undefined);
+
+const voiceNote = await normalizeMetaPayload({
+  object: 'page',
+  entry: [{
+    id: 'page_700',
+    messaging: [{ sender: { id: 'customer_800' }, timestamp: 1_720_000_003_000, message: { mid: 'message_900', attachments: [{ type: 'audio', payload: { url: 'https://cdn.fbsbx.com/v/voice.mp4' } }] } }],
+  }],
+});
+assert.equal(voiceNote[0].body, 'Shared audio');
+assert.equal(voiceNote[0].audioUrl, 'https://cdn.fbsbx.com/v/voice.mp4');
 
 const lead = await normalizeMetaPayload({
   object: 'page',

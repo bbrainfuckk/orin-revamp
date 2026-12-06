@@ -138,6 +138,38 @@ export async function synthesizeElevenLabsVoice(credential: Credential, text: st
   };
 }
 
+// Voice notes are only ever fetched from Meta's own media hosts.
+export function voiceNoteUrl(value: unknown) {
+  try {
+    const url = new URL(typeof value === 'string' ? value : '');
+    return url.protocol === 'https:' && !url.username && /(^|\.)(fbsbx\.com|fbcdn\.net|cdninstagram\.com)$/.test(url.hostname) ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+export async function transcribeElevenLabsVoice(credential: Credential, audioUrl: string) {
+  if (!credential.apiKey || !voiceNoteUrl(audioUrl)) throw new Error('VOICE_NOTE_UNAVAILABLE');
+  const audio = await fetch(audioUrl, { signal: AbortSignal.timeout(5_000) });
+  const bytes = audio.ok ? await audio.arrayBuffer() : new ArrayBuffer(0);
+  if (!bytes.byteLength || bytes.byteLength > 15_000_000) throw new Error('VOICE_NOTE_UNAVAILABLE');
+  const form = new FormData();
+  form.set('model_id', 'scribe_v1');
+  form.set('file', new Blob([bytes], { type: audio.headers.get('content-type')?.split(';')[0] || 'audio/mp4' }), 'voice-note');
+  const response = await fetch('https://api.elevenlabs.io/v1/speech-to-text', {
+    method: 'POST',
+    headers: { 'xi-api-key': credential.apiKey },
+    body: form,
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`PROVIDER_DELIVERY_FAILED:${response.status}`);
+  return clean((await response.json().catch(() => ({})) as { text?: string }).text, 4_000);
+}
+
+export async function transcribeWorkspaceVoiceNote(projectId: string, accessToken: string, workspaceId: string, audioUrl: string) {
+  return transcribeElevenLabsVoice(await credentialFor(projectId, accessToken, workspaceId, 'elevenlabs'), audioUrl);
+}
+
 export async function synthesizeWorkspaceVoice(projectId: string, accessToken: string, workspaceId: string, text: string) {
   return synthesizeElevenLabsVoice(await credentialFor(projectId, accessToken, workspaceId, 'elevenlabs'), text);
 }

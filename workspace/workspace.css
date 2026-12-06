@@ -1431,6 +1431,7 @@
 .publishing-composer > textarea { width: 100%; min-height: 150px; margin-top: 20px; padding: 15px; color: var(--app-ink); background: #fafbfa; border: 1px solid #dbe2dc; border-radius: 10px; outline: 0; resize: vertical; font: 570 .75rem/1.7 inherit; }
 .publishing-composer > textarea:focus, .publishing-composer input:focus, .publishing-variants textarea:focus, .publishing-dialog input:focus { border-color: #809287; box-shadow: 0 0 0 3px rgba(101,127,110,.1); }
 .publishing-composer > label, .publishing-variants label, .publishing-dialog label { display: grid; margin-top: 12px; gap: 6px; color: #66746b; font-size: .57rem; font-weight: 690; }
+.publishing-dialog fieldset small { display: block; margin-top: 8px; color: #7b877f; font-size: .54rem; line-height: 1.5; }
 .publishing-composer input, .publishing-dialog input { width: 100%; min-height: 40px; padding: 0 11px; color: var(--app-ink); background: #fafbfa; border: 1px solid #dbe2dc; border-radius: 8px; outline: 0; font: .64rem inherit; }
 .publishing-media { display:grid;margin-top:12px;grid-template-columns:minmax(0,1fr) auto;gap:8px; }
 .publishing-media__attach { display:grid;min-height:64px;padding:10px 12px;align-items:center;color:#526158;background:#f7f9f7;border:1px dashed #cfd9d1;border-radius:9px;grid-template-columns:25px minmax(0,1fr);gap:9px;cursor:pointer; }

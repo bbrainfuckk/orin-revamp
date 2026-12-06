@@ -1489,6 +1489,9 @@ async function handler10(req, res) {
   }
 }
 
+// server/social-dispatch.ts
+import { createHmac, randomBytes } from "node:crypto";
+
 // server/social-core.ts
 var socialProviders = [
   "facebook",
@@ -1511,10 +1514,10 @@ var socialCapabilities = {
   instagram: { label: "Instagram", connection: "oauth", availability: "app_review" },
   tiktok: { label: "TikTok", connection: "oauth", availability: "app_review" },
   youtube: { label: "YouTube", connection: "oauth", availability: "app_review" },
-  linkedin: { label: "LinkedIn", connection: "oauth", availability: "app_review" },
-  threads: { label: "Threads", connection: "oauth", availability: "app_review" },
+  linkedin: { label: "LinkedIn", connection: "token", availability: "ready" },
+  threads: { label: "Threads", connection: "token", availability: "ready" },
   pinterest: { label: "Pinterest", connection: "oauth", availability: "app_review" },
-  x: { label: "X", connection: "oauth", availability: "app_review" },
+  x: { label: "X", connection: "token", availability: "ready" },
   google_business: { label: "Google Business Profile", connection: "oauth", availability: "app_review" },
   reddit: { label: "Reddit", connection: "oauth", availability: "written_approval" },
   bluesky: { label: "Bluesky", connection: "token", availability: "ready" },
@@ -1564,6 +1567,16 @@ function validateSocialCredential(provider, input) {
     const appPassword = cleanText3(values.appPassword, 100);
     if (!/^[a-z0-9][a-z0-9.-]+\.[a-z]{2,}$/.test(handle) || appPassword.length < 8) throw new Error("INVALID_CONNECTION");
     return { handle, appPassword };
+  }
+  if (provider === "threads" || provider === "linkedin") {
+    const accessToken = cleanText3(values.accessToken, 2e3);
+    if (accessToken.length < 20 || /\s/.test(accessToken)) throw new Error("INVALID_CONNECTION");
+    return { accessToken };
+  }
+  if (provider === "x") {
+    const [apiKey, apiSecret, accessToken, accessTokenSecret] = ["apiKey", "apiSecret", "accessToken", "accessTokenSecret"].map((name) => cleanText3(values[name], 300));
+    if ([apiKey, apiSecret, accessToken, accessTokenSecret].some((key) => key.length < 15 || /\s/.test(key))) throw new Error("INVALID_CONNECTION");
+    return { apiKey, apiSecret, accessToken, accessTokenSecret };
   }
   throw new Error("MANAGED_OAUTH_REQUIRED");
 }
@@ -2132,7 +2145,42 @@ async function requireEditor(projectId, accessToken, workspaceId, uid) {
   if (!workspace || !["owner", "admin", "editor"].includes(role)) throw new Error("FORBIDDEN");
   return fieldString(workspace, "ownerId") || uid;
 }
+function xAuthorization(method, url, credential, nonce = randomBytes(16).toString("hex"), timestamp = Math.floor(Date.now() / 1e3)) {
+  const encode = (value) => encodeURIComponent(value).replace(/[!'()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
+  const oauth = {
+    oauth_consumer_key: credential.apiKey,
+    oauth_nonce: nonce,
+    oauth_signature_method: "HMAC-SHA1",
+    oauth_timestamp: String(timestamp),
+    oauth_token: credential.accessToken,
+    oauth_version: "1.0"
+  };
+  const target = new URL(url);
+  const parameters = [...Object.entries(oauth), ...target.searchParams.entries()].map(([key, value]) => [encode(key), encode(value)]).sort(([leftKey, leftValue], [rightKey, rightValue]) => leftKey === rightKey ? leftValue < rightValue ? -1 : 1 : leftKey < rightKey ? -1 : 1);
+  const base = [method.toUpperCase(), encode(target.origin + target.pathname), encode(parameters.map(([key, value]) => `${key}=${value}`).join("&"))].join("&");
+  oauth.oauth_signature = createHmac("sha1", `${encode(credential.apiSecret)}&${encode(credential.accessTokenSecret)}`).update(base).digest("base64");
+  return `OAuth ${Object.entries(oauth).map(([key, value]) => `${encode(key)}="${encode(value)}"`).join(", ")}`;
+}
 async function testCredential(provider, credential) {
+  if (provider === "threads") {
+    const response = await fetch(`https://graph.threads.net/v1.0/me?${new URLSearchParams({ fields: "id,username", access_token: credential.accessToken })}`, { signal: AbortSignal.timeout(8e3) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.id) throw new Error("PROVIDER_REJECTED_CREDENTIALS");
+    return { userId: data.id };
+  }
+  if (provider === "linkedin") {
+    const response = await fetch("https://api.linkedin.com/v2/userinfo", { headers: { Authorization: `Bearer ${credential.accessToken}` }, signal: AbortSignal.timeout(8e3) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.sub) throw new Error("PROVIDER_REJECTED_CREDENTIALS");
+    return { userId: data.sub };
+  }
+  if (provider === "x") {
+    const url = "https://api.x.com/2/users/me";
+    const response = await fetch(url, { headers: { Authorization: xAuthorization("GET", url, credential) }, signal: AbortSignal.timeout(8e3) });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !payload.data?.id) throw new Error("PROVIDER_REJECTED_CREDENTIALS");
+    return { userId: payload.data.id };
+  }
   if (provider === "telegram") {
     const response = await fetch(`https://api.telegram.org/bot${credential.botToken}/getChat?chat_id=${encodeURIComponent(credential.chatId)}`, { signal: AbortSignal.timeout(8e3) });
     if (!response.ok || !(await response.json()).ok) throw new Error("PROVIDER_REJECTED_CREDENTIALS");
@@ -2143,6 +2191,7 @@ async function testCredential(provider, credential) {
     const response = await fetch("https://bsky.social/xrpc/com.atproto.server.createSession", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ identifier: credential.handle, password: credential.appPassword }), signal: AbortSignal.timeout(8e3) });
     if (!response.ok) throw new Error("PROVIDER_REJECTED_CREDENTIALS");
   }
+  return {};
 }
 async function publish(provider, credential, text, mediaUrl, idempotencyKey, accountId = "") {
   if (provider === "facebook" || provider === "instagram") {
@@ -2169,7 +2218,41 @@ async function publish(provider, credential, text, mediaUrl, idempotencyKey, acc
     if (!response.ok || !data.id) throw new Error(`PROVIDER_DELIVERY_FAILED:${response.status}`);
     return data.id;
   }
+  if (provider === "threads") {
+    if (!text || text.length > 500) throw new Error("THREADS_TEXT_LIMIT");
+    const userPath = encodeURIComponent(credential.userId);
+    const container = await fetch(`https://graph.threads.net/v1.0/${userPath}/threads`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ media_type: mediaUrl ? "IMAGE" : "TEXT", text, access_token: credential.accessToken, ...mediaUrl ? { image_url: mediaUrl } : {} }), signal: AbortSignal.timeout(2e4) });
+    const containerData = await container.json().catch(() => ({}));
+    if (!container.ok || !containerData.id) throw new Error(`PROVIDER_DELIVERY_FAILED:${container.status}`);
+    const response = await fetch(`https://graph.threads.net/v1.0/${userPath}/threads_publish`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ creation_id: containerData.id, access_token: credential.accessToken }), signal: AbortSignal.timeout(2e4) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.id) throw new Error(`PROVIDER_DELIVERY_FAILED:${response.status}`);
+    return data.id;
+  }
   if (mediaUrl && provider !== "telegram") throw new Error("MEDIA_UPLOAD_NOT_READY");
+  if (provider === "x") {
+    const url = "https://api.x.com/2/tweets";
+    const response = await fetch(url, { method: "POST", headers: { Authorization: xAuthorization("POST", url, credential), "Content-Type": "application/json" }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(2e4) });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !payload.data?.id) throw new Error(`PROVIDER_DELIVERY_FAILED:${response.status}`);
+    return payload.data.id;
+  }
+  if (provider === "linkedin") {
+    const response = await fetch("https://api.linkedin.com/v2/ugcPosts", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${credential.accessToken}`, "Content-Type": "application/json", "X-Restli-Protocol-Version": "2.0.0" },
+      body: JSON.stringify({
+        author: `urn:li:person:${credential.userId}`,
+        lifecycleState: "PUBLISHED",
+        specificContent: { "com.linkedin.ugc.ShareContent": { shareCommentary: { text }, shareMediaCategory: "NONE" } },
+        visibility: { "com.linkedin.ugc.MemberNetworkVisibility": "PUBLIC" }
+      }),
+      signal: AbortSignal.timeout(2e4)
+    });
+    const externalId = (await response.json().catch(() => ({}))).id || response.headers.get("x-restli-id") || "";
+    if (!response.ok || !externalId) throw new Error(`PROVIDER_DELIVERY_FAILED:${response.status}`);
+    return externalId;
+  }
   if (provider === "telegram") {
     const endpoint = mediaUrl ? "sendPhoto" : "sendMessage";
     const payload = mediaUrl ? { chat_id: credential.chatId, photo: mediaUrl, caption: text } : { chat_id: credential.chatId, text };
@@ -2388,8 +2471,8 @@ async function handleSocial(req, action) {
   }
   if (action === "connect") {
     const provider = clean(body.provider, 40);
-    const credential = validateSocialCredential(provider, body.credential);
-    await testCredential(provider, credential);
+    const submitted = validateSocialCredential(provider, body.credential);
+    const credential = { ...submitted, ...await testCredential(provider, submitted) };
     const encrypted = await encryptJson(credential, process.env.CONNECTOR_ENCRYPTION_KEY || "");
     await commitWrites(projectId, accessToken, [{ update: { name: documentName(projectId, `workspaces/${workspaceId}/connectorVault/social_${provider}`), fields: { provider: stringValue(provider), ownerId: stringValue(ownerId), ciphertext: stringValue(encrypted.ciphertext), iv: stringValue(encrypted.iv), encryptionVersion: integerValue(1), updatedAt: timestampValue(now) } } }, { update: { name: documentName(projectId, `workspaces/${workspaceId}/connections/social_${provider}`), fields: { provider: stringValue(provider), category: stringValue("social_publishing"), displayName: stringValue(socialCapabilities[provider].label), status: stringValue("connected"), health: stringValue("healthy"), credentialState: stringValue("stored_server_side"), connectionMode: stringValue("byok"), connectedBy: stringValue(actorId), updatedAt: timestampValue(now) } } }]);
     return { ok: true, provider };

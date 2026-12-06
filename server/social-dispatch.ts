@@ -1,3 +1,4 @@
+import { createHmac, randomBytes } from 'node:crypto';
 import {
   booleanValue, commitWrites, constantTimeEqual, decryptJson, documentName, encryptJson, fieldBoolean, fieldInteger, fieldString, fieldTimestamp, getDocument,
   googleAccessToken, integerValue, requireWorkspaceRole, stableId, stringValue, timestampValue, verifyFirebaseAccount,
@@ -39,7 +40,47 @@ async function requireEditor(projectId: string, accessToken: string, workspaceId
   return fieldString(workspace, 'ownerId') || uid;
 }
 
-async function testCredential(provider: SocialProvider, credential: Credential) {
+// X accepts posts signed with the account's own OAuth 1.0a keys, which do not expire.
+export function xAuthorization(method: string, url: string, credential: Credential, nonce = randomBytes(16).toString('hex'), timestamp = Math.floor(Date.now() / 1000)) {
+  const encode = (value: string) => encodeURIComponent(value).replace(/[!'()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
+  const oauth: Record<string, string> = {
+    oauth_consumer_key: credential.apiKey,
+    oauth_nonce: nonce,
+    oauth_signature_method: 'HMAC-SHA1',
+    oauth_timestamp: String(timestamp),
+    oauth_token: credential.accessToken,
+    oauth_version: '1.0',
+  };
+  const target = new URL(url);
+  const parameters = [...Object.entries(oauth), ...target.searchParams.entries()]
+    .map(([key, value]) => [encode(key), encode(value)])
+    .sort(([leftKey, leftValue], [rightKey, rightValue]) => leftKey === rightKey ? (leftValue < rightValue ? -1 : 1) : leftKey < rightKey ? -1 : 1);
+  const base = [method.toUpperCase(), encode(target.origin + target.pathname), encode(parameters.map(([key, value]) => `${key}=${value}`).join('&'))].join('&');
+  oauth.oauth_signature = createHmac('sha1', `${encode(credential.apiSecret)}&${encode(credential.accessTokenSecret)}`).update(base).digest('base64');
+  return `OAuth ${Object.entries(oauth).map(([key, value]) => `${encode(key)}="${encode(value)}"`).join(', ')}`;
+}
+
+// Returns what publishing needs later (the account id), stored with the credential.
+async function testCredential(provider: SocialProvider, credential: Credential): Promise<Credential> {
+  if (provider === 'threads') {
+    const response = await fetch(`https://graph.threads.net/v1.0/me?${new URLSearchParams({ fields: 'id,username', access_token: credential.accessToken })}`, { signal: AbortSignal.timeout(8_000) });
+    const data = await response.json().catch(() => ({})) as { id?: string };
+    if (!response.ok || !data.id) throw new Error('PROVIDER_REJECTED_CREDENTIALS');
+    return { userId: data.id };
+  }
+  if (provider === 'linkedin') {
+    const response = await fetch('https://api.linkedin.com/v2/userinfo', { headers: { Authorization: `Bearer ${credential.accessToken}` }, signal: AbortSignal.timeout(8_000) });
+    const data = await response.json().catch(() => ({})) as { sub?: string };
+    if (!response.ok || !data.sub) throw new Error('PROVIDER_REJECTED_CREDENTIALS');
+    return { userId: data.sub };
+  }
+  if (provider === 'x') {
+    const url = 'https://api.x.com/2/users/me';
+    const response = await fetch(url, { headers: { Authorization: xAuthorization('GET', url, credential) }, signal: AbortSignal.timeout(8_000) });
+    const payload = await response.json().catch(() => ({})) as { data?: { id?: string } };
+    if (!response.ok || !payload.data?.id) throw new Error('PROVIDER_REJECTED_CREDENTIALS');
+    return { userId: payload.data.id };
+  }
   if (provider === 'telegram') {
     const response = await fetch(`https://api.telegram.org/bot${credential.botToken}/getChat?chat_id=${encodeURIComponent(credential.chatId)}`, { signal: AbortSignal.timeout(8_000) });
     if (!response.ok || !(await response.json() as { ok?: boolean }).ok) throw new Error('PROVIDER_REJECTED_CREDENTIALS');
@@ -50,6 +91,7 @@ async function testCredential(provider: SocialProvider, credential: Credential) 
     const response = await fetch('https://bsky.social/xrpc/com.atproto.server.createSession', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: credential.handle, password: credential.appPassword }), signal: AbortSignal.timeout(8_000) });
     if (!response.ok) throw new Error('PROVIDER_REJECTED_CREDENTIALS');
   }
+  return {};
 }
 
 async function publish(provider: SocialProvider, credential: Credential, text: string, mediaUrl: string, idempotencyKey: string, accountId = '') {
@@ -75,7 +117,41 @@ async function publish(provider: SocialProvider, credential: Credential, text: s
     const response = await fetch(`https://graph.facebook.com/${version}/${instagramId}/media_publish`, { method: 'POST', headers: { Authorization: `Bearer ${page.accessToken}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ creation_id: containerData.id }), signal: AbortSignal.timeout(20_000) });
     const data = await response.json().catch(() => ({})) as { id?: string }; if (!response.ok || !data.id) throw new Error(`PROVIDER_DELIVERY_FAILED:${response.status}`); return data.id;
   }
+  if (provider === 'threads') {
+    if (!text || text.length > 500) throw new Error('THREADS_TEXT_LIMIT');
+    const userPath = encodeURIComponent(credential.userId);
+    const container = await fetch(`https://graph.threads.net/v1.0/${userPath}/threads`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ media_type: mediaUrl ? 'IMAGE' : 'TEXT', text, access_token: credential.accessToken, ...(mediaUrl ? { image_url: mediaUrl } : {}) }), signal: AbortSignal.timeout(20_000) });
+    const containerData = await container.json().catch(() => ({})) as { id?: string };
+    if (!container.ok || !containerData.id) throw new Error(`PROVIDER_DELIVERY_FAILED:${container.status}`);
+    const response = await fetch(`https://graph.threads.net/v1.0/${userPath}/threads_publish`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ creation_id: containerData.id, access_token: credential.accessToken }), signal: AbortSignal.timeout(20_000) });
+    const data = await response.json().catch(() => ({})) as { id?: string };
+    if (!response.ok || !data.id) throw new Error(`PROVIDER_DELIVERY_FAILED:${response.status}`);
+    return data.id;
+  }
   if (mediaUrl && provider !== 'telegram') throw new Error('MEDIA_UPLOAD_NOT_READY');
+  if (provider === 'x') {
+    const url = 'https://api.x.com/2/tweets';
+    const response = await fetch(url, { method: 'POST', headers: { Authorization: xAuthorization('POST', url, credential), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(20_000) });
+    const payload = await response.json().catch(() => ({})) as { data?: { id?: string } };
+    if (!response.ok || !payload.data?.id) throw new Error(`PROVIDER_DELIVERY_FAILED:${response.status}`);
+    return payload.data.id;
+  }
+  if (provider === 'linkedin') {
+    const response = await fetch('https://api.linkedin.com/v2/ugcPosts', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${credential.accessToken}`, 'Content-Type': 'application/json', 'X-Restli-Protocol-Version': '2.0.0' },
+      body: JSON.stringify({
+        author: `urn:li:person:${credential.userId}`,
+        lifecycleState: 'PUBLISHED',
+        specificContent: { 'com.linkedin.ugc.ShareContent': { shareCommentary: { text }, shareMediaCategory: 'NONE' } },
+        visibility: { 'com.linkedin.ugc.MemberNetworkVisibility': 'PUBLIC' },
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const externalId = (await response.json().catch(() => ({})) as { id?: string }).id || response.headers.get('x-restli-id') || '';
+    if (!response.ok || !externalId) throw new Error(`PROVIDER_DELIVERY_FAILED:${response.status}`);
+    return externalId;
+  }
   if (provider === 'telegram') {
     const endpoint = mediaUrl ? 'sendPhoto' : 'sendMessage';
     const payload = mediaUrl ? { chat_id: credential.chatId, photo: mediaUrl, caption: text } : { chat_id: credential.chatId, text };
@@ -297,8 +373,8 @@ export async function handleSocial(req: SocialRequest, action: string) {
 
   if (action === 'connect') {
     const provider = clean(body.provider, 40) as SocialProvider;
-    const credential = validateSocialCredential(provider, body.credential) as Credential;
-    await testCredential(provider, credential);
+    const submitted = validateSocialCredential(provider, body.credential) as Credential;
+    const credential = { ...submitted, ...(await testCredential(provider, submitted)) };
     const encrypted = await encryptJson(credential, process.env.CONNECTOR_ENCRYPTION_KEY || '');
     await commitWrites(projectId, accessToken, [{ update: { name: documentName(projectId, `workspaces/${workspaceId}/connectorVault/social_${provider}`), fields: { provider: stringValue(provider), ownerId: stringValue(ownerId), ciphertext: stringValue(encrypted.ciphertext), iv: stringValue(encrypted.iv), encryptionVersion: integerValue(1), updatedAt: timestampValue(now) } } }, { update: { name: documentName(projectId, `workspaces/${workspaceId}/connections/social_${provider}`), fields: { provider: stringValue(provider), category: stringValue('social_publishing'), displayName: stringValue(socialCapabilities[provider].label), status: stringValue('connected'), health: stringValue('healthy'), credentialState: stringValue('stored_server_side'), connectionMode: stringValue('byok'), connectedBy: stringValue(actorId), updatedAt: timestampValue(now) } } }]);
     return { ok: true, provider };

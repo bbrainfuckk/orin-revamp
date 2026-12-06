@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert';
+import { xAuthorization } from '../server/social-dispatch.js';
 import shopifyHandler from '../server/shopify-dispatch.js';
 import {
   normalizeBlueskyMetrics,
@@ -61,4 +62,18 @@ sweepPayload = undefined;
 await shopifyHandler({ method: 'POST', headers: {}, query: { provider: 'social', action: 'analytics' }, body: { workspaceId: 'workspace_test' } }, sweepResponse);
 assert.equal(sweepStatus, 401);
 assert.deepEqual(sweepPayload, { ok: false, error: 'UNAUTHENTICATED' });
+assert.deepEqual(validateSocialCredential('threads', { accessToken: 'THQ-long-lived-token-value-123' }), { accessToken: 'THQ-long-lived-token-value-123' });
+assert.deepEqual(validateSocialCredential('linkedin', { accessToken: 'AQX-member-token-value-123456' }), { accessToken: 'AQX-member-token-value-123456' });
+assert.throws(() => validateSocialCredential('threads', { accessToken: 'short' }), /INVALID_CONNECTION/);
+assert.throws(() => validateSocialCredential('x', { apiKey: 'key-key-key-key-key', apiSecret: 'secret-secret-secret', accessToken: 'has space in the token', accessTokenSecret: 'token-secret-token-secret' }), /INVALID_CONNECTION/);
+assert.throws(() => validateSocialCredential('tiktok', { accessToken: 'THQ-long-lived-token-value-123' }), /MANAGED_OAUTH_REQUIRED/);
+// The worked example from the OAuth 1.0a signing guide; body parameters sign the same way as query parameters.
+const signed = xAuthorization(
+  'POST',
+  'https://api.twitter.com/1.1/statuses/update.json?include_entities=true&status=' + encodeURIComponent('Hello Ladies + Gentlemen, a signed OAuth request!'),
+  { apiKey: 'xvz1evFS4wEEPTGEFPHBog', apiSecret: 'kAcSOqF21Fu85e7zjz7ZN2U4ZRhfV3WpwPAoE3Z7kBw', accessToken: '370773112-GmHxMAgYyLbNEtIKZeRNFsMKPR9EyMZeS9weJAEb', accessTokenSecret: 'LswwdoUaIvS8ltyTt5jkRh4J50vUPVVHtR2YPi5kE' },
+  'kYjzVBB8Y0ZFabxSWbWovY3uYSQ2pTgmZeNu2VS4cg',
+  1318622958,
+);
+assert.equal(decodeURIComponent(/oauth_signature="([^"]+)"/.exec(signed)?.[1] || ''), 'hCtSmYh+iHYCEqBWrE7C7hYmtUk=');
 console.log('Social publishing validation passed.');

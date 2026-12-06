@@ -1,6 +1,6 @@
 import { waitUntil } from '@vercel/functions';
 import { generateRoutedAgentReply } from '../../server/ai-router.js';
-import { synthesizeWorkspaceVoice } from '../../server/communications-dispatch.js';
+import { synthesizeWorkspaceVoice, transcribeWorkspaceVoiceNote, voiceNoteUrl } from '../../server/communications-dispatch.js';
 import { scheduleAgentFollowUp } from '../../server/followup-dispatch.js';
 import {
   buildMessengerButtons,
@@ -73,7 +73,7 @@ type MetaMessagingEvent = {
     mid?: string;
     text?: string;
     is_echo?: boolean;
-    attachments?: Array<{ type?: string }>;
+    attachments?: Array<{ type?: string; payload?: { url?: string } }>;
     quick_reply?: { payload?: string };
   };
   postback?: { mid?: string; title?: string; payload?: string };
@@ -159,6 +159,7 @@ export type NormalizedProviderEvent = {
   conversationId?: string;
   messageId?: string;
   body?: string;
+  audioUrl?: string;
   actionPayload?: string;
   preview?: string;
   providerAccountId?: string;
@@ -371,6 +372,7 @@ async function normalizeMessage(object: string, entry: MetaEntry, event: MetaMes
     || cleanText(event.postback?.title || event.postback?.payload, 4_000)
     || (event.referral ? 'Opened a referral' : '');
   if (!body) return null;
+  const audioUrl = event.message?.text ? '' : voiceNoteUrl(event.message?.attachments?.find((attachment) => attachment.type === 'audio')?.payload?.url);
 
   const occurredAt = safeDate(event.timestamp || entry.time);
   const externalEventKey = cleanText(event.message?.mid || event.postback?.mid, 512)
@@ -390,6 +392,7 @@ async function normalizeMessage(object: string, entry: MetaEntry, event: MetaMes
     conversationId,
     messageId,
     body,
+    audioUrl: audioUrl || undefined,
     actionPayload: cleanText(event.message?.quick_reply?.payload || event.postback?.payload, 1_000) || undefined,
     preview: body.slice(0, 180),
     providerAccountId: accountId,
@@ -2064,6 +2067,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       const workspaceId = route.workspaceId;
       const routed = { ...event, ...route };
       if (event.type === 'message.received') {
+        if (routed.audioUrl) {
+          // A voice note becomes its transcript, so the AI and the inbox both read what was said.
+          const transcript = await transcribeWorkspaceVoiceNote(projectId, accessToken, workspaceId, routed.audioUrl).catch(() => '');
+          if (transcript) {
+            routed.body = `Voice note: ${transcript}`;
+            routed.preview = routed.body.slice(0, 180);
+          }
+        }
         const result = await persistMessage(projectId, accessToken, routed);
         healthyConnections.set(`${event.provider}:${workspaceId}`, event.provider);
         if (result.accepted) autoReplyEvents.push(routed);
