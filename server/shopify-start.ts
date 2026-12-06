@@ -56,7 +56,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       expiresAt: Date.now() + 10 * 60 * 1000,
     })));
     const state = `${payload}.${await signState(payload, stateSecret)}`;
-    const redirectUri = process.env.SHOPIFY_REDIRECT_URI || 'https://www.orin.work/api/integrations/shopify/callback';
+    const redirectUri = process.env.SHOPIFY_REDIRECT_URI || 'https://orin.idra-ai.com/api/integrations/shopify/callback';
     const authorizationUrl = new URL(`https://${shop}/admin/oauth/authorize`);
     authorizationUrl.search = new URLSearchParams({
       client_id: clientId,

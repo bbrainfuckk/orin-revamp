@@ -1,6 +1,6 @@
 # ORIN AI API
 
-Base URL: `https://www.orin.work`
+Base URL: `https://orin.idra-ai.com`
 
 Create an owner-scoped key in ORIN AI Settings. Send it only in the header:
 

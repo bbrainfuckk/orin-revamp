@@ -12,7 +12,7 @@ Use the official ORIN CLI or loaded `orin_*` MCP tools. They connect to a live O
 Prefer already-loaded MCP tools. Otherwise:
 
 1. Check `orin doctor`.
-2. If the CLI is missing, install it with `npm install -g https://www.orin.work/downloads/orin-cli.tgz`.
+2. If the CLI is missing, install it with `npm install -g https://orin.idra-ai.com/downloads/orin-cli.tgz`.
 3. If it is disconnected, ask the workspace owner to create a key in **ORIN AI → Settings → ORIN CLI, API & MCP**, then run `orin setup` themselves. Never ask them to paste the key into chat.
 4. Add the local MCP server with `orin mcp install codex` or `orin mcp install claude`.
 

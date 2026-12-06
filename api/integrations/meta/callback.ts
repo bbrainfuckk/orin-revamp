@@ -218,14 +218,14 @@ async function verifyTikTokState(state: string, secret: string): Promise<TikTokO
 function redirectMeta(res: ApiResponse, status: string) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Set-Cookie', 'orin_meta_oauth=; Max-Age=0; Path=/api/integrations/meta; HttpOnly; Secure; SameSite=Lax');
-  res.setHeader('Location', `https://www.orin.work/app/integrations?provider=meta&status=${encodeURIComponent(status)}`);
+  res.setHeader('Location', `https://orin.idra-ai.com/app/integrations?provider=meta&status=${encodeURIComponent(status)}`);
   return res.status(302).end();
 }
 
 function redirectTikTok(res: ApiResponse, status: string) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Set-Cookie', 'orin_tiktok_oauth=; Max-Age=0; Path=/api/integrations/tiktok; HttpOnly; Secure; SameSite=Lax');
-  res.setHeader('Location', `https://www.orin.work/app/integrations?provider=tiktok&status=${encodeURIComponent(status)}`);
+  res.setHeader('Location', `https://orin.idra-ai.com/app/integrations?provider=tiktok&status=${encodeURIComponent(status)}`);
   return res.status(302).end();
 }
 
@@ -428,7 +428,7 @@ async function handleTikTokCallback(req: ApiRequest, res: ApiResponse) {
     const state = await verifyTikTokState(stateValue, stateSecret);
     if (parseCookie(req, 'orin_tiktok_oauth') !== state.nonce) return redirectTikTok(res, 'invalid_state');
 
-    const redirectUri = process.env.TIKTOK_REDIRECT_URI || 'https://www.orin.work/api/integrations/tiktok/callback';
+    const redirectUri = process.env.TIKTOK_REDIRECT_URI || 'https://orin.idra-ai.com/api/integrations/tiktok/callback';
     const token = await fetchTikTokToken(code, redirectUri, clientKey, clientSecret);
     const grantedScopes = (token.scope || '').split(',').map((scope) => scope.trim()).filter(Boolean);
     if (!grantedScopes.includes('user.info.basic')) return redirectTikTok(res, 'scope_missing');
@@ -543,7 +543,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (parseCookie(req, 'orin_meta_oauth') !== state.nonce) return redirectMeta(res, 'invalid_state');
 
     const graphVersion = process.env.META_GRAPH_VERSION || 'v24.0';
-    const redirectUri = process.env.META_REDIRECT_URI || 'https://www.orin.work/api/integrations/meta/callback';
+    const redirectUri = process.env.META_REDIRECT_URI || 'https://orin.idra-ai.com/api/integrations/meta/callback';
     const shortTokenUrl = new URL(`https://graph.facebook.com/${graphVersion}/oauth/access_token`);
     shortTokenUrl.search = new URLSearchParams({ client_id: appId, client_secret: appSecret, redirect_uri: redirectUri, code }).toString();
     const shortToken = await fetchJson<MetaTokenResponse>(shortTokenUrl);

@@ -6,7 +6,7 @@
   if (!widgetKey || !/^ow_[A-Za-z0-9_-]{20,80}$/.test(widgetKey)) return;
   if (document.getElementById('orin-ai-widget-' + widgetKey)) return;
 
-  var base = 'https://www.orin.work';
+  var base = 'https://orin.idra-ai.com';
   var position = script.getAttribute('data-position') === 'left' ? 'left' : 'right';
   var sessionUrl = base + '/api/widget/session?key=' + encodeURIComponent(widgetKey);
 

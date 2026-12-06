@@ -15,7 +15,7 @@ type PaymentConnection = { status: string; health: string; mode: string; qrphEna
 type ItemDraft = { id: string; name: string; kind: CatalogItem['kind']; description: string; price: string; quoteOnly: boolean; stock: string; variants: string; imageUrl: string; active: boolean };
 
 const emptyItem = (): ItemDraft => ({ id: '', name: '', kind: 'service', description: '', price: '', quoteOnly: true, stock: '', variants: '', imageUrl: '', active: true });
-const webhookUrl = 'https://www.orin.work/api/webhooks/paymongo';
+const webhookUrl = 'https://orin.idra-ai.com/api/webhooks/paymongo';
 const money = (centavos: number) => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(centavos / 100);
 const statusLabel = (status: string) => ({ draft: 'Draft', quote_requested: 'Quote requested', pending_payment: 'Awaiting QRPh', pending_gcash: 'Verify GCash', payment_setup_required: 'Payment setup', paid: 'Paid', cancelled: 'Cancelled' }[status] || status.replace(/_/g, ' '));
 const whitenItemCount = WHITEN_CATEGORIES.reduce((total, category) => total + category.items.length, 0);

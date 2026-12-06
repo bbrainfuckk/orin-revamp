@@ -70,7 +70,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       expiresAt: issuedAt + 10 * 60 * 1_000,
     })));
     const state = `${payload}.${await signState(payload, stateSecret)}`;
-    const redirectUri = process.env.SHOPEE_REDIRECT_URI || 'https://www.orin.work/api/integrations/shopee/callback';
+    const redirectUri = process.env.SHOPEE_REDIRECT_URI || 'https://orin.idra-ai.com/api/integrations/shopee/callback';
     const authorizationUrl = new URL(process.env.SHOPEE_AUTH_URL || 'https://open.shopee.com/auth');
     authorizationUrl.search = new URLSearchParams({
       partner_id: partnerId,

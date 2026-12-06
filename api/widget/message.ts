@@ -289,7 +289,7 @@ async function handleWidgetSession(req: ApiRequest, res: ApiResponse) {
     }
     const origin = headerValue(req, 'origin');
     const allowed = fieldStringArray(widget, 'allowedOrigins');
-    if (!origin || (!allowed.includes(origin) && origin !== 'https://www.orin.work')) {
+    if (!origin || (!allowed.includes(origin) && origin !== 'https://orin.idra-ai.com')) {
       return res.status(403).json({ ok: false, error: 'This website is not allowed to load the widget' });
     }
     res.setHeader('Access-Control-Allow-Origin', origin);
@@ -651,7 +651,7 @@ async function testStudioReply(req: ApiRequest, body: MessageBody) {
     version: 1,
     widgetKey: 'studio-test',
     sessionId: agentId,
-    origin: 'https://www.orin.work',
+    origin: 'https://orin.idra-ai.com',
     ipHash: await stableId('studio-test-user', uid),
     issuedAt: now,
     expiresAt: now + 60_000,

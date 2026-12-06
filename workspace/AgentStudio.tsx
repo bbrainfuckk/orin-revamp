@@ -811,7 +811,7 @@ export function AgentStudio() {
       {publicBrief && (
         <aside className="studio-import">
           <Sparkles aria-hidden="true" />
-          <div><strong>Continue the brief you started on orin.work</strong><p>Bring its purpose, channels, knowledge, voice, and rules into this workspace draft.</p></div>
+          <div><strong>Continue the brief you started on the ORIN AI site</strong><p>Bring its purpose, channels, knowledge, voice, and rules into this workspace draft.</p></div>
           <button type="button" onClick={() => { setDraft(publicBrief); setPublicBrief(null); setStep(0); }}>Import brief</button>
           <button type="button" className="is-dismiss" onClick={() => setPublicBrief(null)}>Not now</button>
         </aside>

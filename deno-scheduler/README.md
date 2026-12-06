@@ -6,7 +6,7 @@ customer content or provider credentials. Both callback routes require the same
 
 Required Deno environment variables:
 
-- `ORIN_BASE_URL=https://www.orin.work`
+- `ORIN_BASE_URL=https://orin.idra-ai.com`
 - `ORIN_SCHEDULER_SECRET=<same 32+ character value as Vercel>`
 
 Use the new Deno Deploy platform. Deno Deploy Classic is not supported.

@@ -60,7 +60,7 @@ const firebaseApiKey = process.env.FIREBASE_WEB_API_KEY
   || 'AIzaSyCQenus-MpVsnfsiGMIKVr66Ag7TikasEk';
 const encoder = new TextEncoder();
 const outcomeTokenPrefix = 'orin_out_';
-const outcomeEndpoint = 'https://www.orin.work/api/integrations/n8n/outcomes';
+const outcomeEndpoint = 'https://orin.idra-ai.com/api/integrations/n8n/outcomes';
 const maximumOutcomeAmount = 1_000_000_000;
 const allowedEvents = new Set([
   'New conversation',

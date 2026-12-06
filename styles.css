@@ -2007,7 +2007,124 @@ input:focus-visible {
   text-transform: uppercase;
 }
 
+.plan-section .roi-shell {
+  padding-top: clamp(64px, 8vw, 112px);
+}
+
+.plan-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.plan-card {
+  padding: clamp(22px, 3vw, 36px);
+  background: rgba(241, 246, 238, 0.03);
+  border: 1px solid rgba(155, 198, 168, 0.16);
+  border-radius: 14px;
+}
+
+.plan-card h3 {
+  margin: 0 0 20px;
+  color: var(--orin-signal);
+  font-family: 'Archivo Variable', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.plan-card ul,
+.plan-card ol {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-card li {
+  position: relative;
+  padding-left: 26px;
+  color: #d5ddd3;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.plan-card ul li::before {
+  position: absolute;
+  top: 0.62em;
+  left: 2px;
+  width: 9px;
+  height: 9px;
+  content: '';
+  background: var(--orin-signal);
+  border-radius: 50%;
+}
+
+.plan-card ol {
+  counter-reset: plan-step;
+}
+
+.plan-card ol li {
+  padding-left: 40px;
+  counter-increment: plan-step;
+}
+
+.plan-card ol li::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--orin-dawn);
+  content: '0' counter(plan-step);
+  font-family: 'Archivo Variable', sans-serif;
+  font-weight: 700;
+}
+
+.plan-card ol strong,
+.plan-card ol span {
+  display: block;
+}
+
+.plan-card ol strong {
+  color: var(--orin-ink);
+}
+
+.plan-card ol span {
+  color: #a8b1a8;
+  font-size: 0.92rem;
+}
+
+.plan-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 30px;
+}
+
+.plan-cta a {
+  padding: 15px 20px;
+  color: var(--orin-ink);
+  border: 1px solid rgba(241, 246, 238, 0.22);
+  border-radius: 3px;
+  font-size: 0.72rem;
+  font-weight: 720;
+  letter-spacing: 0.07em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.plan-cta .plan-cta__primary {
+  color: #031008;
+  background: var(--orin-signal);
+  border-color: var(--orin-signal);
+}
+
 @media (max-width: 860px) {
+  .plan-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .sw-root.sw-playback {
     touch-action: pan-x pinch-zoom;
   }

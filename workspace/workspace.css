@@ -252,6 +252,8 @@
 
 .login-card .login-card__notice { color: #56645a; background: #eef1ee; }
 .login-card .login-card__error { color: #8a352d; background: #faecea; }
+.login-card .login-card__new { max-width: none; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--app-line); font-size: 0.74rem; line-height: 1.55; }
+.login-card .login-card__new a { color: var(--app-ink); font-weight: 720; text-underline-offset: 3px; }
 .login-card > small { display: block; margin-top: 18px; color: #8a948c; font-size: 0.64rem; line-height: 1.5; text-align: center; }
 .login-card > small a { color: inherit; text-underline-offset: 2px; }
 
@@ -556,6 +558,8 @@
 .workspace-empty.is-compact { min-height: 240px; }
 
 .agent-list { display: grid; gap: 8px; margin-top: 38px; }
+.site-leads h2 { margin: 38px 0 -22px; font-size: 0.84rem; }
+.site-leads p { overflow-wrap: anywhere; }
 .agent-list article { display: grid; min-height: 88px; padding: 15px 17px; align-items: center; background: #fff; border: 1px solid var(--app-line); border-radius: 10px; grid-template-columns: 42px minmax(0, 1fr) auto auto; gap: 14px; }
 .agent-list__mark { display: grid; width: 40px; height: 40px; place-items: center; color: #526158; background: #edf1ee; border-radius: 9px; }
 .agent-list__mark svg { width: 18px; }

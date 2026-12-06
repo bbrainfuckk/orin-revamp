@@ -321,7 +321,7 @@ async function compatibleGeneration(credential: AiCredential, modelId: string, s
   const startedAt = Date.now();
   const headers: Record<string, string> = { Authorization: `Bearer ${credential.apiKey}`, 'Content-Type': 'application/json' };
   if (credential.provider === 'openrouter') {
-    headers['HTTP-Referer'] = 'https://www.orin.work';
+    headers['HTTP-Referer'] = 'https://orin.idra-ai.com';
     headers['X-Title'] = 'ORIN AI';
   }
   if (credential.provider === 'cerebras') headers['X-Cerebras-Version-Patch'] = '2';

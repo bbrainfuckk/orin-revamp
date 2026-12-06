@@ -2,6 +2,7 @@ import { ArrowLeft, Check, LoaderCircle } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { bookingUrl } from '../services/site';
 
 function GoogleMark() {
   return (
@@ -68,7 +69,7 @@ export function LoginPage() {
       </section>
 
       <section className="login-access" aria-label="Sign in to ORIN AI">
-        <Link className="login-back" to="/"><ArrowLeft aria-hidden="true" /> Back to orin.work</Link>
+        <Link className="login-back" to="/"><ArrowLeft aria-hidden="true" /> Back to ORIN AI</Link>
         <div className="login-card">
           <span className="login-card__eyebrow">Your workspace</span>
           <h2>Sign in.</h2>
@@ -101,6 +102,8 @@ export function LoginPage() {
           )}
           {(localError || error) && <p className="login-card__error" role="alert">{localError || error}</p>}
           {!loading && user && !workspace && <button className="login-signout" type="button" onClick={() => void signOut()}>Use another Google account</button>}
+
+          <p className="login-card__new">New to ORIN AI? Workspaces open after a walkthrough. <a href={bookingUrl} target="_blank" rel="noopener noreferrer">Book a walkthrough</a></p>
 
           <small>By continuing, you acknowledge the ORIN AI <Link to="/#privacy">privacy policy</Link>.</small>
         </div>

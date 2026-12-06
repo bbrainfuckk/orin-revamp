@@ -5,7 +5,7 @@
     "version": "2026-07-19",
     "description": "Authenticated workspace operations for ORIN AI. Provider credentials and private routing identifiers are never returned."
   },
-  "servers": [{ "url": "https://www.orin.work" }],
+  "servers": [{ "url": "https://orin.idra-ai.com" }],
   "security": [{ "orinApiKey": [] }],
   "paths": {
     "/api/orin/v1/status": {

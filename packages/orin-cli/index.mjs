@@ -13,7 +13,7 @@ const mascotPath = join(dirname(fileURLToPath(import.meta.url)), 'assets', 'orin
 async function config(required = true) {
   let saved = {};
   try { saved = JSON.parse(await readFile(configPath, 'utf8')); } catch {}
-  const baseUrl = (process.env.ORIN_BASE_URL || saved.baseUrl || 'https://www.orin.work').replace(/\/+$/, '');
+  const baseUrl = (process.env.ORIN_BASE_URL || saved.baseUrl || 'https://orin.idra-ai.com').replace(/\/+$/, '');
   const apiKey = process.env.ORIN_API_KEY || saved.apiKey || '';
   if (required && !apiKey) throw new Error('ORIN is not connected. Run `orin setup` or set ORIN_API_KEY.');
   return { baseUrl, apiKey };

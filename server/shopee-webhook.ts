@@ -303,7 +303,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
   try {
     const partnerKey = process.env.SHOPEE_PARTNER_KEY || '';
-    const callbackUrl = process.env.SHOPEE_WEBHOOK_URL || 'https://www.orin.work/api/webhooks/shopee';
+    const callbackUrl = process.env.SHOPEE_WEBHOOK_URL || 'https://orin.idra-ai.com/api/webhooks/shopee';
     if (partnerKey.length < 16 || !process.env.FIREBASE_CLIENT_EMAIL || !process.env.FIREBASE_PRIVATE_KEY) throw new Error('NOT_CONFIGURED');
     const raw = await readRawBody(req);
     if (!await verifyShopeeWebhook(raw, headerValue(req, 'authorization'), callbackUrl, partnerKey)) throw new Error('INVALID_SIGNATURE');

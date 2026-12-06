@@ -400,7 +400,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         expiresAt: Date.now() + 10 * 60 * 1000,
       })));
       const state = `${payload}.${await signState(payload, stateSecret)}`;
-      const redirectUri = process.env.TIKTOK_REDIRECT_URI || 'https://www.orin.work/api/integrations/tiktok/callback';
+      const redirectUri = process.env.TIKTOK_REDIRECT_URI || 'https://orin.idra-ai.com/api/integrations/tiktok/callback';
       const authorizationUrl = new URL('https://www.tiktok.com/v2/auth/authorize/');
       authorizationUrl.search = new URLSearchParams({
         client_key: clientKey,
@@ -450,7 +450,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     })));
     const signature = await signState(payload, stateSecret);
     const state = `${payload}.${signature}`;
-    const redirectUri = process.env.META_REDIRECT_URI || 'https://www.orin.work/api/integrations/meta/callback';
+    const redirectUri = process.env.META_REDIRECT_URI || 'https://orin.idra-ai.com/api/integrations/meta/callback';
     const authorizationUrl = new URL('https://www.facebook.com/dialog/oauth');
     authorizationUrl.search = new URLSearchParams({
       client_id: appId,

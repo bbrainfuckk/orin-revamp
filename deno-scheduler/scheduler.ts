@@ -4,7 +4,7 @@ export type SweepResult = { path: string; checked: number; ok: boolean };
 export const sweepPaths = ['/api/social/sweep', '/api/agents/ai?action=sweep'] as const;
 
 export function schedulerConfig(environment: Pick<typeof Deno.env, 'get'> = Deno.env): SchedulerConfig {
-  const baseUrl = (environment.get('ORIN_BASE_URL') || 'https://www.orin.work').replace(/\/+$/, '');
+  const baseUrl = (environment.get('ORIN_BASE_URL') || 'https://orin.idra-ai.com').replace(/\/+$/, '');
   const secret = environment.get('ORIN_SCHEDULER_SECRET') || '';
   const parsed = new URL(baseUrl);
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== '/') {

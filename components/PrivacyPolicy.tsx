@@ -38,7 +38,7 @@ export function PrivacyPolicy({ open, onClose }: PrivacyPolicyProps) {
         <div className="privacy-dialog__body">
           <p className="privacy-updated">Last updated: July 15, 2026</p>
           <p>
-            This policy explains what the ORIN AI website handles when you visit orin.work.
+            This policy explains what the ORIN AI website handles when you visit orin.idra-ai.com.
             It covers this website, not a client's separate ORIN AI deployment.
           </p>
 
@@ -95,7 +95,7 @@ export function PrivacyPolicy({ open, onClose }: PrivacyPolicyProps) {
             </p>
             <p>
               To ask about data connected with this website, contact IDRA through
-              {' '}<a href="https://marvin.orin.work">Marvin's contact page</a>. You may also read the
+              {' '}<a href="https://marvin.idra-ai.com">Marvin's contact page</a>. You may also read the
               {' '}<a href="https://privacy.gov.ph/data-subject-rights/" target="_blank" rel="noreferrer">National Privacy Commission's guide to data-subject rights</a>.
             </p>
           </section>

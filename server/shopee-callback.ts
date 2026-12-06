@@ -98,7 +98,7 @@ async function verifyState(value: string, secret: string): Promise<ShopeeOAuthSt
 function redirect(res: ApiResponse, status: string) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Set-Cookie', 'orin_shopee_oauth=; Max-Age=0; Path=/api/integrations/shopee; HttpOnly; Secure; SameSite=Lax');
-  res.setHeader('Location', `https://www.orin.work/app/integrations?provider=shopee&status=${encodeURIComponent(status)}`);
+  res.setHeader('Location', `https://orin.idra-ai.com/app/integrations?provider=shopee&status=${encodeURIComponent(status)}`);
   return res.status(302).end();
 }
 

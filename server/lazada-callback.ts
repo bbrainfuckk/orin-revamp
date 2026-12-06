@@ -76,7 +76,7 @@ async function verifyState(value: string, secret: string): Promise<LazadaOAuthSt
 function redirect(res: ApiResponse, status: string) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Set-Cookie', 'orin_lazada_oauth=; Max-Age=0; Path=/api/integrations/lazada; HttpOnly; Secure; SameSite=Lax');
-  res.setHeader('Location', `https://www.orin.work/app/integrations?provider=lazada&status=${encodeURIComponent(status)}`);
+  res.setHeader('Location', `https://orin.idra-ai.com/app/integrations?provider=lazada&status=${encodeURIComponent(status)}`);
   return res.status(302).end();
 }
 

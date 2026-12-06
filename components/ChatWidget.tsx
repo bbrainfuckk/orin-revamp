@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { bookingUrl as contactUrl } from '../services/site';
 
 type Message = {
   role: 'orin' | 'user';
@@ -34,7 +35,6 @@ type SavedDraft = {
   version?: number;
 };
 
-const contactUrl = 'https://marvin.orin.work';
 const storageKey = 'orin-ai-builder-draft-v2';
 const legacyStorageKey = 'orin-ai-builder-draft-v1';
 
@@ -246,6 +246,19 @@ export function ChatWidget() {
     persistDraft();
   }, [builderStarted, builderStep, draft, submitState]);
 
+  // Any "#build" link on the page opens the brief builder.
+  useEffect(() => {
+    const openFromHash = () => {
+      if (window.location.hash !== '#build') return;
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      setOpen(true);
+      startBuilder();
+    };
+    openFromHash();
+    window.addEventListener('hashchange', openFromHash);
+    return () => window.removeEventListener('hashchange', openFromHash);
+  }, []);
+
   const send = (message: string) => {
     const clean = message.trim();
     if (!clean) return;
@@ -379,9 +392,9 @@ export function ChatWidget() {
           <span className="builder-success__mark" aria-hidden="true">✓</span>
           <p className="builder-kicker">Brief received</p>
           <h3>Your ORIN AI brief is ready.</h3>
-          <p>Continue in a private workspace to keep building, connect approved channels, and return to this setup from any device.</p>
-          <a href="/login?next=%2Fapp%2Fagents%2Fnew">Continue in your workspace</a>
-          <a className="is-secondary" href={contactUrl}>Book a walkthrough</a>
+          <p>Book a walkthrough and we will map this brief to your channels before anything goes live. Your private workspace opens after that.</p>
+          <a href={contactUrl} target="_blank" rel="noopener noreferrer">Book a walkthrough</a>
+          <a className="is-secondary" href="/login?next=%2Fapp%2Fagents%2Fnew">I already have a workspace</a>
           <button type="button" onClick={clearDraft}>Start another brief</button>
         </div>
       );

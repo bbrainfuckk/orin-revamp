@@ -66,7 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const accessible = await loadAccessibleWorkspaces(nextUser);
           if (!active) return;
           if (!accessible.length) {
-            setError('This private ORIN AI workspace is invite-only. Ask Marvin to invite this Google account in Settings.');
+            setError('This account has no ORIN AI workspace yet. Workspaces open after a walkthrough. Book one below, or sign in with the email that was invited.');
             setLoading(false);
             return;
           }

@@ -216,7 +216,7 @@ function validateSetup(body: ConnectBody) {
 }
 
 function embedCode(widgetKey: string) {
-  return `<script src="https://www.orin.work/orin-widget.js" data-orin-widget="${widgetKey}" async></script>`;
+  return `<script src="https://orin.idra-ai.com/orin-widget.js" data-orin-widget="${widgetKey}" async></script>`;
 }
 
 async function connectWebsite(body: ConnectBody, workspaceId: string, uid: string, ownerId: string, projectId: string, accessToken: string) {

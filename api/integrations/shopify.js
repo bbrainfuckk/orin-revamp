@@ -290,7 +290,7 @@ async function verifyState(value, secret) {
 function redirect(res, status) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Set-Cookie", "orin_shopify_oauth=; Max-Age=0; Path=/api/integrations/shopify; HttpOnly; Secure; SameSite=Lax");
-  res.setHeader("Location", `https://www.orin.work/app/integrations?provider=shopify&status=${encodeURIComponent(status)}`);
+  res.setHeader("Location", `https://orin.idra-ai.com/app/integrations?provider=shopify&status=${encodeURIComponent(status)}`);
   return res.status(302).end();
 }
 async function exchangeToken(shop, code, clientId, clientSecret) {
@@ -487,7 +487,7 @@ async function handler3(req, res) {
       expiresAt: Date.now() + 10 * 60 * 1e3
     })));
     const state = `${payload}.${await signState(payload, stateSecret)}`;
-    const redirectUri = process.env.SHOPIFY_REDIRECT_URI || "https://www.orin.work/api/integrations/shopify/callback";
+    const redirectUri = process.env.SHOPIFY_REDIRECT_URI || "https://orin.idra-ai.com/api/integrations/shopify/callback";
     const authorizationUrl = new URL(`https://${shop}/admin/oauth/authorize`);
     authorizationUrl.search = new URLSearchParams({
       client_id: clientId,
@@ -594,7 +594,7 @@ async function verifyState2(value, secret) {
 function redirect2(res, status) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Set-Cookie", "orin_lazada_oauth=; Max-Age=0; Path=/api/integrations/lazada; HttpOnly; Secure; SameSite=Lax");
-  res.setHeader("Location", `https://www.orin.work/app/integrations?provider=lazada&status=${encodeURIComponent(status)}`);
+  res.setHeader("Location", `https://orin.idra-ai.com/app/integrations?provider=lazada&status=${encodeURIComponent(status)}`);
   return res.status(302).end();
 }
 function readyAgent(agent) {
@@ -846,7 +846,7 @@ async function handler6(req, res) {
       expiresAt: issuedAt + 10 * 60 * 1e3
     })));
     const state = `${payload}.${await signState2(payload, stateSecret)}`;
-    const redirectUri = process.env.LAZADA_REDIRECT_URI || "https://www.orin.work/api/integrations/lazada/callback";
+    const redirectUri = process.env.LAZADA_REDIRECT_URI || "https://orin.idra-ai.com/api/integrations/lazada/callback";
     const authorizationUrl = new URL("https://auth.lazada.com/oauth/authorize");
     authorizationUrl.search = new URLSearchParams({
       response_type: "code",
@@ -926,7 +926,7 @@ async function verifyState3(value, secret) {
 function redirect3(res, status) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Set-Cookie", "orin_shopee_oauth=; Max-Age=0; Path=/api/integrations/shopee; HttpOnly; Secure; SameSite=Lax");
-  res.setHeader("Location", `https://www.orin.work/app/integrations?provider=shopee&status=${encodeURIComponent(status)}`);
+  res.setHeader("Location", `https://orin.idra-ai.com/app/integrations?provider=shopee&status=${encodeURIComponent(status)}`);
   return res.status(302).end();
 }
 function readyAgent2(agent) {
@@ -1217,7 +1217,7 @@ async function handler9(req, res) {
       expiresAt: issuedAt + 10 * 60 * 1e3
     })));
     const state = `${payload}.${await signState3(payload, stateSecret)}`;
-    const redirectUri = process.env.SHOPEE_REDIRECT_URI || "https://www.orin.work/api/integrations/shopee/callback";
+    const redirectUri = process.env.SHOPEE_REDIRECT_URI || "https://orin.idra-ai.com/api/integrations/shopee/callback";
     const authorizationUrl = new URL(process.env.SHOPEE_AUTH_URL || "https://open.shopee.com/auth");
     authorizationUrl.search = new URLSearchParams({
       partner_id: partnerId,

@@ -13,7 +13,7 @@ type ApiKeyRecord = {
   usageCount: number;
 };
 
-const installCommand = 'npm install -g https://www.orin.work/downloads/orin-cli.tgz';
+const installCommand = 'npm install -g https://orin.idra-ai.com/downloads/orin-cli.tgz';
 
 export function ApiAccessPanel() {
   const { user, workspace } = useAuth();

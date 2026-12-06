@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChatWidget } from './components/ChatWidget';
+import { PlanSection } from './components/PlanSection';
 import { PlatformRail } from './components/PlatformRail';
 import { PrivacyPolicy } from './components/PrivacyPolicy';
 import { RoiCalculator } from './components/RoiCalculator';
 import { SiteFooter } from './components/SiteFooter';
+import { bookingUrl as contactUrl } from './services/site';
 
 declare global {
   interface Window {
@@ -12,7 +14,6 @@ declare global {
 }
 
 const mascotPoster = '/assets/brand/orin-mascot-3d-master.webp';
-const contactUrl = 'https://marvin.orin.work';
 
 const sections = [
   {
@@ -99,7 +100,7 @@ const sections = [
     body: 'Customers have answers, orders are moving, guests are informed, and the questions that need you are ready.',
     tags: ['ORIN AI by IDRA'],
     cta: {
-      primary: { label: 'Build your ORIN AI', href: '/login' },
+      primary: { label: 'Build your ORIN AI', href: '#build' },
       secondary: { label: 'Run your numbers', href: '#roi' },
     },
   },
@@ -145,7 +146,7 @@ export default function App() {
 
     mount(container, {
       brand: { name: 'ORIN AI', href: '#top' },
-      cta: { label: 'Open workspace', href: '/login' },
+      cta: { label: 'Sign in', href: '/login' },
       hint: 'Scroll to follow Orin',
       nav: true,
       atmosphere: true,
@@ -166,6 +167,7 @@ export default function App() {
       <div ref={worldRef} id="world" aria-label="Follow how ORIN AI handles customer inquiries" />
       <PlatformRail />
       <RoiCalculator />
+      <PlanSection />
       <SiteFooter onPrivacy={() => {
         window.history.replaceState(null, '', '#privacy');
         setPrivacyOpen(true);

@@ -29,7 +29,7 @@ assert.equal(
   'shop requests must include access token and shop ID in the signed base string',
 );
 
-const callbackUrl = 'https://www.orin.work/api/webhooks/shopee';
+const callbackUrl = 'https://orin.idra-ai.com/api/webhooks/shopee';
 const raw = new TextEncoder().encode(JSON.stringify({ code: 10, shop_id: Number(shopId), data: { type: 'message' } }));
 const authorization = createHmac('sha256', partnerKey).update(Buffer.concat([Buffer.from(`${callbackUrl}|`), Buffer.from(raw)])).digest('hex');
 assert.equal(await verifyShopeeWebhook(raw, authorization, callbackUrl, partnerKey), true, 'exact callback URL and raw request body must verify');

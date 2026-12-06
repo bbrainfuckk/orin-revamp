@@ -224,7 +224,7 @@ try {
   const linkedPayload = linked.payload() as { status?: string; outcome?: { token?: string; url?: string } };
   assert.equal(linkedPayload.status, 'connected');
   assert.match(linkedPayload.outcome?.token || '', /^orin_out_[A-Za-z0-9_-]{43}$/);
-  assert.equal(linkedPayload.outcome?.url, 'https://www.orin.work/api/integrations/n8n/outcomes');
+  assert.equal(linkedPayload.outcome?.url, 'https://orin.idra-ai.com/api/integrations/n8n/outcomes');
   assert.equal(webhookDeliveries, 1);
   const serializedLink = JSON.stringify(committedWrites);
   assert.match(serializedLink, /team_workspace_12345678/);

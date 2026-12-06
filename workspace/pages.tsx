@@ -28,6 +28,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ServiceIcon } from '../components/ServiceIcon';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../services/firebase';
+import { isOrinBootstrapOwner } from '../services/workspace';
 import { emptyAnalyticsMetrics, formatResponseTime, useWorkspaceAnalytics } from '../services/workspace-analytics';
 
 type FacebookLoginResponse = { authResponse?: { code?: string }; status?: string };
@@ -177,6 +178,41 @@ const providerNames: Record<string, string> = {
   website: 'Website chat',
 };
 
+type SiteLead = { id: string; name?: string; businessName?: string; email?: string; aiRole?: string; submittedAt?: string };
+
+// Briefs sent from the public site. Only the ORIN AI owner account can load them.
+function SiteLeadsPanel() {
+  const { user } = useAuth();
+  const [leads, setLeads] = useState<SiteLead[]>([]);
+  const owner = Boolean(user && isOrinBootstrapOwner(user));
+
+  useEffect(() => {
+    if (!user || !owner) return undefined;
+    let active = true;
+    void user.getIdToken()
+      .then((token) => fetch('/api/submit-form', { headers: { Authorization: `Bearer ${token}` } }))
+      .then((response) => response.ok ? response.json() : { leads: [] })
+      .then((payload: { leads?: SiteLead[] }) => { if (active) setLeads(Array.isArray(payload.leads) ? payload.leads : []); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [user, owner]);
+
+  if (!owner || !leads.length) return null;
+  return (
+    <section className="agent-list site-leads" aria-label="Briefs from the website">
+      <h2>Briefs from the website</h2>
+      {leads.map((lead) => (
+        <article key={lead.id}>
+          <span className="agent-list__mark"><UserPlus aria-hidden="true" /></span>
+          <div><strong>{lead.name || 'No name'}{lead.businessName ? ` · ${lead.businessName}` : ''}</strong><p>{lead.aiRole || 'No role chosen'} · {lead.email}</p></div>
+          <span className="agent-list__readiness">{lead.submittedAt ? new Date(lead.submittedAt).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }) : ''}</span>
+          <a href={`mailto:${lead.email}`}>Reply <ArrowRight aria-hidden="true" /></a>
+        </article>
+      ))}
+    </section>
+  );
+}
+
 export function OverviewPage() {
   const { user, workspace } = useAuth();
   const { error, loading, summary } = useWorkspaceAnalytics(user, workspace?.id, 30);
@@ -292,6 +328,7 @@ export function OverviewPage() {
           <article key={label}><span>{label}</span><strong>{value}</strong><small>{note}</small></article>
         ))}
       </section>
+      <SiteLeadsPanel />
     </div>
   );
 }
@@ -418,7 +455,7 @@ const statusCopy: Record<IntegrationStatus, string> = {
   attention_required: 'Needs attention',
 };
 
-const n8nOutcomeEndpoint = 'https://www.orin.work/api/integrations/n8n/outcomes';
+const n8nOutcomeEndpoint = 'https://orin.idra-ai.com/api/integrations/n8n/outcomes';
 const n8nOutcomeExample = `{
   "type": "order",
   "externalId": "{{ $json.id }}",
@@ -586,7 +623,7 @@ export function IntegrationsPage() {
     setShopeeAgentId(existing?.agentId || '');
     setAirbnbAgentId(existing?.agentId || '');
     setWebsiteOrigins(existing?.allowedOrigins?.join('\n') || '');
-    setWebsiteEmbed(existing?.publicWidgetKey ? `<script src="https://www.orin.work/orin-widget.js" data-orin-widget="${existing.publicWidgetKey}" async></script>` : '');
+    setWebsiteEmbed(existing?.publicWidgetKey ? `<script src="https://orin.idra-ai.com/orin-widget.js" data-orin-widget="${existing.publicWidgetKey}" async></script>` : '');
     setWebsiteState(existing?.publicWidgetKey ? 'success' : 'idle');
     setCopyState('idle');
     setShopDomain(existing?.shopDomain || '');
