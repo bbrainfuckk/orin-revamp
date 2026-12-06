@@ -2220,6 +2220,7 @@ async function publish(provider, credential, text, mediaUrl, idempotencyKey, acc
   }
   if (provider === "threads") {
     if (!text || text.length > 500) throw new Error("THREADS_TEXT_LIMIT");
+    if (!credential.userId) throw new Error("PROVIDER_REAUTH_REQUIRED");
     const userPath = encodeURIComponent(credential.userId);
     const container = await fetch(`https://graph.threads.net/v1.0/${userPath}/threads`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ media_type: mediaUrl ? "IMAGE" : "TEXT", text, access_token: credential.accessToken, ...mediaUrl ? { image_url: mediaUrl } : {} }), signal: AbortSignal.timeout(2e4) });
     const containerData = await container.json().catch(() => ({}));
@@ -2232,12 +2233,14 @@ async function publish(provider, credential, text, mediaUrl, idempotencyKey, acc
   if (mediaUrl && provider !== "telegram") throw new Error("MEDIA_UPLOAD_NOT_READY");
   if (provider === "x") {
     const url = "https://api.x.com/2/tweets";
-    const response = await fetch(url, { method: "POST", headers: { Authorization: xAuthorization("POST", url, credential), "Content-Type": "application/json" }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(2e4) });
+    const authorization = credential.apiKey ? xAuthorization("POST", url, credential) : `Bearer ${credential.accessToken}`;
+    const response = await fetch(url, { method: "POST", headers: { Authorization: authorization, "Content-Type": "application/json" }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(2e4) });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || !payload.data?.id) throw new Error(`PROVIDER_DELIVERY_FAILED:${response.status}`);
     return payload.data.id;
   }
   if (provider === "linkedin") {
+    if (!credential.userId) throw new Error("PROVIDER_REAUTH_REQUIRED");
     const response = await fetch("https://api.linkedin.com/v2/ugcPosts", {
       method: "POST",
       headers: { Authorization: `Bearer ${credential.accessToken}`, "Content-Type": "application/json", "X-Restli-Protocol-Version": "2.0.0" },
@@ -2278,11 +2281,42 @@ async function publish(provider, credential, text, mediaUrl, idempotencyKey, acc
   }
   throw new Error("PROVIDER_NOT_CONNECTED");
 }
+async function refreshCredential(provider, credential) {
+  const expiresAt = Date.parse(credential.expiresAt || "");
+  if (!Number.isFinite(expiresAt)) return credential;
+  if (provider === "threads" && expiresAt < Date.now() + 7 * 24 * 60 * 60 * 1e3) {
+    const response = await fetch(`https://graph.threads.net/refresh_access_token?${new URLSearchParams({ grant_type: "th_refresh_token", access_token: credential.accessToken })}`, { signal: AbortSignal.timeout(1e4) });
+    const token = await response.json().catch(() => ({}));
+    if (!response.ok || !token.access_token) throw new Error("PROVIDER_REAUTH_REQUIRED");
+    return { ...credential, accessToken: token.access_token, expiresAt: new Date(Date.now() + (Number(token.expires_in) || 5184e3) * 1e3).toISOString() };
+  }
+  if (provider === "x" && !credential.apiKey && expiresAt < Date.now() + 5 * 60 * 1e3) {
+    const clientId = process.env.X_CLIENT_ID || "";
+    if (!clientId || !credential.refreshToken) throw new Error("PROVIDER_REAUTH_REQUIRED");
+    const headers = { "Content-Type": "application/x-www-form-urlencoded" };
+    if (process.env.X_CLIENT_SECRET) headers.Authorization = `Basic ${Buffer.from(`${clientId}:${process.env.X_CLIENT_SECRET}`).toString("base64")}`;
+    const response = await fetch("https://api.x.com/2/oauth2/token", { method: "POST", headers, body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: credential.refreshToken, client_id: clientId }), signal: AbortSignal.timeout(1e4) });
+    const token = await response.json().catch(() => ({}));
+    if (!response.ok || !token.access_token) throw new Error("PROVIDER_REAUTH_REQUIRED");
+    return { ...credential, accessToken: token.access_token, refreshToken: token.refresh_token || credential.refreshToken, expiresAt: new Date(Date.now() + (Number(token.expires_in) || 7200) * 1e3).toISOString() };
+  }
+  if (provider === "linkedin" && expiresAt < Date.now() + 5 * 60 * 1e3) throw new Error("PROVIDER_REAUTH_REQUIRED");
+  return credential;
+}
 async function credentialFor2(projectId, accessToken, workspaceId, provider) {
   const vaultId = provider === "facebook" || provider === "instagram" ? "meta" : `social_${provider}`;
   const vault = await getDocument(projectId, accessToken, `workspaces/${workspaceId}/connectorVault/${vaultId}`);
   if (!vault) throw new Error("PROVIDER_NOT_CONNECTED");
-  return decryptJson(fieldString(vault, "ciphertext"), fieldString(vault, "iv"), process.env.CONNECTOR_ENCRYPTION_KEY || "");
+  const credential = await decryptJson(fieldString(vault, "ciphertext"), fieldString(vault, "iv"), process.env.CONNECTOR_ENCRYPTION_KEY || "");
+  const refreshed = await refreshCredential(provider, credential);
+  if (refreshed !== credential) {
+    const encrypted = await encryptJson(refreshed, process.env.CONNECTOR_ENCRYPTION_KEY || "");
+    await commitWrites(projectId, accessToken, [{
+      update: { name: documentName(projectId, `workspaces/${workspaceId}/connectorVault/${vaultId}`), fields: { ciphertext: stringValue(encrypted.ciphertext), iv: stringValue(encrypted.iv), updatedAt: timestampValue((/* @__PURE__ */ new Date()).toISOString()) } },
+      updateMask: { fieldPaths: ["ciphertext", "iv", "updatedAt"] }
+    }]);
+  }
+  return refreshed;
 }
 async function deliverStoredPost(projectId, accessToken, workspaceId, postId, post, retryFailedOnly = false) {
   const text = fieldString(post, "text");
