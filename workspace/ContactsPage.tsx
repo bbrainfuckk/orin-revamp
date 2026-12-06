@@ -137,14 +137,17 @@ export function ContactsPage() {
   const save = (event: FormEvent) => {
     event.preventDefault();
     if (!draft) return;
-    void run(() => send('POST', {
-      ...(draft.id ? { id: draft.id } : {}),
-      name: draft.name,
-      phone: draft.phone,
-      email: draft.email,
-      stage: draft.stage,
-      tags: draft.tags.split(',').map((tag) => tag.trim()).filter(Boolean),
-    }));
+    const tags = draft.tags.split(',').map((tag) => tag.trim()).filter(Boolean);
+    void run(() => send('POST', draft.id
+      ? { id: draft.id, name: draft.name, phone: draft.phone, email: draft.email, stage: draft.stage, tags }
+      // A new contact whose phone or email is already here only fills in what was typed. Blanks never wipe that person's details.
+      : {
+        ...(draft.name.trim() ? { name: draft.name } : {}),
+        ...(draft.phone.trim() ? { phone: draft.phone } : {}),
+        ...(draft.email.trim() ? { email: draft.email } : {}),
+        ...(draft.stage !== 'new' ? { stage: draft.stage } : {}),
+        ...(tags.length ? { addTags: tags } : {}),
+      }));
   };
 
   const remove = () => {
