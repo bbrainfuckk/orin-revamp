@@ -345,7 +345,7 @@ async function compatibleGeneration(credential: AiCredential, modelId: string, s
   const payload = await response.json().catch(() => ({})) as { choices?: Array<{ message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number } };
   if (!response.ok) {
     console.warn('AI provider rejected the request', { provider: credential.provider, model: directModel, status: response.status });
-    throw new Error(response.status === 401 || response.status === 403 ? 'AI_CREDENTIAL_REJECTED' : response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_PROVIDER_UNAVAILABLE');
+    throw new Error(response.status === 401 || response.status === 403 ? 'AI_CREDENTIAL_REJECTED' : response.status === 402 ? 'AI_PROVIDER_NO_CREDIT' : response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_PROVIDER_UNAVAILABLE');
   }
   const text = clean(payload.choices?.[0]?.message?.content, 4_000);
   const inputTokens = Number(payload.usage?.prompt_tokens || estimatedTokens(system + proof + message));
@@ -428,10 +428,10 @@ async function recordUsage(projectId: string, accessToken: string, workspaceId: 
   }, eventWrite]);
 }
 
-async function recordAiFailure(projectId: string, accessToken: string, workspaceId: string, agentId: string, provider: string, mode: string, feature: string, conversationId: string) {
+async function recordAiFailure(projectId: string, accessToken: string, workspaceId: string, agentId: string, provider: string, mode: string, feature: string, conversationId: string, errorCode: string) {
   const now = new Date().toISOString();
   await commitWrites(projectId, accessToken, [{ update: { name: documentName(projectId, `workspaces/${workspaceId}/events/ai_failed_${Date.now().toString(36)}_${crypto.randomUUID().replaceAll('-', '')}`), fields: {
-    type: stringValue('ai.failed'), provider: stringValue(provider), feature: stringValue(feature), agentId: stringValue(agentId), conversationId: stringValue(conversationId), status: stringValue('failed'), errorCode: stringValue('response_service_unavailable'), occurredAt: timestampValue(now), value: integerValue(0), mode: stringValue(mode),
+    type: stringValue('ai.failed'), provider: stringValue(provider), feature: stringValue(feature), agentId: stringValue(agentId), conversationId: stringValue(conversationId), status: stringValue('failed'), errorCode: stringValue(errorCode.replace(/^AI_/, '').toLowerCase() || 'response_service_unavailable'), occurredAt: timestampValue(now), value: integerValue(0), mode: stringValue(mode),
   } }, currentDocument: { exists: false } }]);
 }
 
@@ -497,6 +497,7 @@ export async function generateRoutedAgentReply(input: {
     attempts.push(() => compatibleGeneration({ provider: 'cerebras', apiKey: legacyKey }, legacyModel, input.system, input.history, input.message, temperature, maxTokens, qorx));
   }
 
+  let lastError = '';
   for (const attempt of attempts.slice(0, 6)) {
     try {
       const generation = await attempt();
@@ -506,10 +507,13 @@ export async function generateRoutedAgentReply(input: {
       return { ...parsed, route: { mode, provider: generation.provider, model: generation.model, inputTokens: generation.inputTokens, outputTokens: generation.outputTokens, latencyMs: generation.latencyMs, ...(qorx ? { qorx } : {}) } };
     } catch (cause) {
       if (cause instanceof Error && cause.message === 'AI_DAILY_LIMIT_REACHED') throw cause;
+      if (cause instanceof Error) lastError = cause.message;
       console.warn('AI generation attempt failed', { mode, provider, error: cause instanceof Error ? cause.message : 'UNKNOWN' });
     }
   }
-  await recordAiFailure(input.projectId, input.accessToken, input.workspaceId, input.agentId, provider, mode, input.feature, input.conversationId).catch(() => undefined);
+  await recordAiFailure(input.projectId, input.accessToken, input.workspaceId, input.agentId, provider, mode, input.feature, input.conversationId, lastError).catch(() => undefined);
+  // Callers catch this and hand the conversation to the team; the code says why.
+  if (lastError) throw new Error(lastError);
   return null;
 }
 

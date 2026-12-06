@@ -616,7 +616,14 @@ async function generateReply(
     return result;
   } catch (cause) {
     console.error('Website AI response failed', cause);
-    return { reply: "I can't verify that right now. I've marked this conversation for the team.", needs_handoff: true, reason: 'Response service unavailable' };
+    // The reason is for the team (inbox and Studio test), never shown to the customer.
+    const reason = ({
+      AI_PROVIDER_NO_CREDIT: 'The AI provider account behind this key has no credit left. Top it up, or switch the AI model.',
+      AI_CREDENTIAL_REJECTED: 'The AI provider rejected the saved key. Reconnect it under AI model.',
+      AI_RATE_LIMITED: 'The AI provider is rate limiting this key. Try again shortly.',
+      AI_DAILY_LIMIT_REACHED: 'This AI reached its daily token limit. Raise it under AI model.',
+    } as Record<string, string>)[cause instanceof Error ? cause.message : ''] || 'Response service unavailable';
+    return { reply: "I can't verify that right now. I've marked this conversation for the team.", needs_handoff: true, reason };
   }
 }
 
