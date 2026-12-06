@@ -31,25 +31,45 @@ function queryValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] || '' : value || '';
 }
 
+// What each ORIN API error means, in words a developer can act on.
+const orinErrors: Record<string, [number, string]> = {
+  UNAUTHENTICATED: [401, 'The key is missing, wrong or revoked. Send it as "Authorization: Bearer orin_live_...".'],
+  FORBIDDEN: [403, 'This key does not have the permission this request needs.'],
+  RATE_LIMITED: [429, 'Too many requests for this key. Wait the number of seconds in Retry-After, then try again.'],
+  METHOD_NOT_ALLOWED: [405, 'This address does not accept that method.'],
+  RESOURCE_NOT_FOUND: [404, 'Nothing was found with that name or id.'],
+  CONTROL_CONFLICT: [409, 'The record changed since it was read, or this requestId was already used for different changes.'],
+  CONTACT_CONFLICT: [409, 'The email and the phone belong to two different contacts.'],
+  REQUEST_TOO_LARGE: [413, 'The request body is too large.'],
+  INVALID_REQUEST: [400, 'A field is missing, misspelled or has a value that is not allowed.'],
+  RESOURCE_READ_ONLY: [400, 'This resource can be read but not changed through the API.'],
+  PARENT_REQUIRED: [400, 'This resource needs a parentId.'],
+  SECRET_FIELD_FORBIDDEN: [400, 'Secrets cannot be stored through this endpoint.'],
+};
+
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   const action = queryValue(req.query?.action);
   const provider = queryValue(req.query?.provider);
   if (provider === 'orin') {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    try { return res.status(200).json(await handleOrinApi(req)); }
+    // Every reply carries an id, so one failed call can be traced when a customer reports it.
+    const requestId = queryValue(req.headers?.['x-vercel-id']) || crypto.randomUUID();
+    res.setHeader('X-Request-Id', requestId);
+    try { return res.status(200).json(await handleOrinApi(req, (name, value) => res.setHeader(name, value))); }
     catch (cause) {
-      const error = cause instanceof Error ? cause.message : 'REQUEST_FAILED';
-      const status = error === 'UNAUTHENTICATED' ? 401
-        : error === 'FORBIDDEN' ? 403
-          : error === 'RATE_LIMITED' ? 429
-            : error === 'METHOD_NOT_ALLOWED' ? 405
-              : error === 'RESOURCE_NOT_FOUND' ? 404
-                : error === 'CONTROL_CONFLICT' ? 409
-                  : error === 'REQUEST_TOO_LARGE' ? 413
-                    : ['INVALID_REQUEST', 'RESOURCE_READ_ONLY', 'PARENT_REQUIRED', 'SECRET_FIELD_FORBIDDEN'].includes(error) ? 400
-                : error.startsWith('SERVER_') ? 503 : 500;
-      return res.status(status).json({ ok: false, error });
+      const known = cause instanceof Error && (cause.message in orinErrors || cause.message.startsWith('SERVER_') || cause.message === 'AUTH_SERVICE_UNAVAILABLE');
+      const error = known ? (cause as Error).message : 'REQUEST_FAILED';
+      const unavailable = error.startsWith('SERVER_') || error === 'AUTH_SERVICE_UNAVAILABLE';
+      const [status, message] = orinErrors[error] || (unavailable ? [503, 'ORIN could not reach its storage. Try again in a moment.'] : [500, 'Something went wrong on our side. Send us the requestId.']);
+      const rateLimit = (cause as { rateLimit?: { limit: number; remaining: number; resetSeconds: number } }).rateLimit;
+      if (rateLimit) {
+        res.setHeader('Retry-After', String(rateLimit.resetSeconds));
+        res.setHeader('X-RateLimit-Limit', String(rateLimit.limit));
+        res.setHeader('X-RateLimit-Remaining', '0');
+        res.setHeader('X-RateLimit-Reset', String(rateLimit.resetSeconds));
+      }
+      return res.status(status).json({ ok: false, error, message, requestId });
     }
   }
   if (provider === 'commerce') {

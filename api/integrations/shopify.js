@@ -1,3 +1,1215 @@
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __commonJS = (cb, mod) => function __require() {
+  try {
+    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  } catch (e) {
+    throw mod = 0, e;
+  }
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+
+// node_modules/@vercel/functions/headers.js
+var require_headers = __commonJS({
+  "node_modules/@vercel/functions/headers.js"(exports, module) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var headers_exports = {};
+    __export(headers_exports, {
+      CITY_HEADER_NAME: () => CITY_HEADER_NAME,
+      COUNTRY_HEADER_NAME: () => COUNTRY_HEADER_NAME,
+      EMOJI_FLAG_UNICODE_STARTING_POSITION: () => EMOJI_FLAG_UNICODE_STARTING_POSITION,
+      IP_HEADER_NAME: () => IP_HEADER_NAME,
+      LATITUDE_HEADER_NAME: () => LATITUDE_HEADER_NAME,
+      LONGITUDE_HEADER_NAME: () => LONGITUDE_HEADER_NAME,
+      POSTAL_CODE_HEADER_NAME: () => POSTAL_CODE_HEADER_NAME,
+      REGION_HEADER_NAME: () => REGION_HEADER_NAME,
+      REQUEST_ID_HEADER_NAME: () => REQUEST_ID_HEADER_NAME,
+      geolocation: () => geolocation2,
+      ipAddress: () => ipAddress2
+    });
+    module.exports = __toCommonJS(headers_exports);
+    var CITY_HEADER_NAME = "x-vercel-ip-city";
+    var COUNTRY_HEADER_NAME = "x-vercel-ip-country";
+    var IP_HEADER_NAME = "x-real-ip";
+    var LATITUDE_HEADER_NAME = "x-vercel-ip-latitude";
+    var LONGITUDE_HEADER_NAME = "x-vercel-ip-longitude";
+    var REGION_HEADER_NAME = "x-vercel-ip-country-region";
+    var POSTAL_CODE_HEADER_NAME = "x-vercel-ip-postal-code";
+    var REQUEST_ID_HEADER_NAME = "x-vercel-id";
+    var EMOJI_FLAG_UNICODE_STARTING_POSITION = 127397;
+    function getHeader(headers, key) {
+      return headers.get(key) ?? void 0;
+    }
+    function getHeaderWithDecode(request, key) {
+      const header = getHeader(request.headers, key);
+      return header ? decodeURIComponent(header) : void 0;
+    }
+    function getFlag(countryCode) {
+      const regex = new RegExp("^[A-Z]{2}$").test(countryCode);
+      if (!countryCode || !regex)
+        return void 0;
+      return String.fromCodePoint(
+        ...countryCode.split("").map((char) => EMOJI_FLAG_UNICODE_STARTING_POSITION + char.charCodeAt(0))
+      );
+    }
+    function ipAddress2(input) {
+      const headers = "headers" in input ? input.headers : input;
+      return getHeader(headers, IP_HEADER_NAME);
+    }
+    function getRegionFromRequestId(requestId) {
+      if (!requestId) {
+        return "dev1";
+      }
+      return requestId.split(":")[0];
+    }
+    function geolocation2(request) {
+      return {
+        // city name may be encoded to support multi-byte characters
+        city: getHeaderWithDecode(request, CITY_HEADER_NAME),
+        country: getHeader(request.headers, COUNTRY_HEADER_NAME),
+        flag: getFlag(getHeader(request.headers, COUNTRY_HEADER_NAME)),
+        countryRegion: getHeader(request.headers, REGION_HEADER_NAME),
+        region: getRegionFromRequestId(
+          getHeader(request.headers, REQUEST_ID_HEADER_NAME)
+        ),
+        latitude: getHeader(request.headers, LATITUDE_HEADER_NAME),
+        longitude: getHeader(request.headers, LONGITUDE_HEADER_NAME),
+        postalCode: getHeader(request.headers, POSTAL_CODE_HEADER_NAME)
+      };
+    }
+  }
+});
+
+// node_modules/@vercel/functions/get-env.js
+var require_get_env = __commonJS({
+  "node_modules/@vercel/functions/get-env.js"(exports, module) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var get_env_exports = {};
+    __export(get_env_exports, {
+      getEnv: () => getEnv2
+    });
+    module.exports = __toCommonJS(get_env_exports);
+    var getEnv2 = (env = process.env) => ({
+      /**
+       * An indicator to show that System Environment Variables have been exposed to your project's Deployments.
+       * @example "1"
+       */
+      VERCEL: get(env, "VERCEL"),
+      /**
+       * An indicator that the code is running in a Continuous Integration environment.
+       * @example "1"
+       */
+      CI: get(env, "CI"),
+      /**
+       * The Environment that the app is deployed and running on.
+       * @example "production"
+       */
+      VERCEL_ENV: get(env, "VERCEL_ENV"),
+      /**
+       * The domain name of the generated deployment URL. The value does not include the protocol scheme https://.
+       * NOTE: This Variable cannot be used in conjunction with Standard Deployment Protection.
+       * @example "*.vercel.app"
+       */
+      VERCEL_URL: get(env, "VERCEL_URL"),
+      /**
+       * The domain name of the generated Git branch URL. The value does not include the protocol scheme https://.
+       * @example "*-git-*.vercel.app"
+       */
+      VERCEL_BRANCH_URL: get(env, "VERCEL_BRANCH_URL"),
+      /**
+       * A production domain name of the project. This is useful to reliably generate links that point to production such as OG-image URLs.
+       * The value does not include the protocol scheme https://.
+       * @example "myproject.vercel.app"
+       */
+      VERCEL_PROJECT_PRODUCTION_URL: get(env, "VERCEL_PROJECT_PRODUCTION_URL"),
+      /**
+       * The ID of the Region where the app is running.
+       *
+       * Possible values:
+       * - arn1 (Stockholm, Sweden)
+       * - bom1 (Mumbai, India)
+       * - cdg1 (Paris, France)
+       * - cle1 (Cleveland, USA)
+       * - cpt1 (Cape Town, South Africa)
+       * - dub1 (Dublin, Ireland)
+       * - fra1 (Frankfurt, Germany)
+       * - gru1 (São Paulo, Brazil)
+       * - hkg1 (Hong Kong)
+       * - hnd1 (Tokyo, Japan)
+       * - iad1 (Washington, D.C., USA)
+       * - icn1 (Seoul, South Korea)
+       * - kix1 (Osaka, Japan)
+       * - lhr1 (London, United Kingdom)
+       * - pdx1 (Portland, USA)
+       * - sfo1 (San Francisco, USA)
+       * - sin1 (Singapore)
+       * - syd1 (Sydney, Australia)
+       * - dev1 (Development Region)
+       *
+       * @example "iad1"
+       */
+      VERCEL_REGION: get(env, "VERCEL_REGION"),
+      /**
+       * The unique identifier for the deployment, which can be used to implement Skew Protection.
+       * @example "dpl_7Gw5ZMBpQA8h9GF832KGp7nwbuh3"
+       */
+      VERCEL_DEPLOYMENT_ID: get(env, "VERCEL_DEPLOYMENT_ID"),
+      /**
+       * When Skew Protection is enabled in Project Settings, this value is set to 1.
+       * @example "1"
+       */
+      VERCEL_SKEW_PROTECTION_ENABLED: get(env, "VERCEL_SKEW_PROTECTION_ENABLED"),
+      /**
+       * The Protection Bypass for Automation value, if the secret has been generated in the project's Deployment Protection settings.
+       */
+      VERCEL_AUTOMATION_BYPASS_SECRET: get(env, "VERCEL_AUTOMATION_BYPASS_SECRET"),
+      /**
+       * The Git Provider the deployment is triggered from.
+       * @example "github"
+       */
+      VERCEL_GIT_PROVIDER: get(env, "VERCEL_GIT_PROVIDER"),
+      /**
+       * The origin repository the deployment is triggered from.
+       * @example "my-site"
+       */
+      VERCEL_GIT_REPO_SLUG: get(env, "VERCEL_GIT_REPO_SLUG"),
+      /**
+       * The account that owns the repository the deployment is triggered from.
+       * @example "acme"
+       */
+      VERCEL_GIT_REPO_OWNER: get(env, "VERCEL_GIT_REPO_OWNER"),
+      /**
+       * The ID of the repository the deployment is triggered from.
+       * @example "117716146"
+       */
+      VERCEL_GIT_REPO_ID: get(env, "VERCEL_GIT_REPO_ID"),
+      /**
+       * The git branch of the commit the deployment was triggered by.
+       * @example "improve-about-page"
+       */
+      VERCEL_GIT_COMMIT_REF: get(env, "VERCEL_GIT_COMMIT_REF"),
+      /**
+       * The git SHA of the commit the deployment was triggered by.
+       * @example "fa1eade47b73733d6312d5abfad33ce9e4068081"
+       */
+      VERCEL_GIT_COMMIT_SHA: get(env, "VERCEL_GIT_COMMIT_SHA"),
+      /**
+       * The message attached to the commit the deployment was triggered by.
+       * @example "Update about page"
+       */
+      VERCEL_GIT_COMMIT_MESSAGE: get(env, "VERCEL_GIT_COMMIT_MESSAGE"),
+      /**
+       * The username attached to the author of the commit that the project was deployed by.
+       * @example "johndoe"
+       */
+      VERCEL_GIT_COMMIT_AUTHOR_LOGIN: get(env, "VERCEL_GIT_COMMIT_AUTHOR_LOGIN"),
+      /**
+       * The name attached to the author of the commit that the project was deployed by.
+       * @example "John Doe"
+       */
+      VERCEL_GIT_COMMIT_AUTHOR_NAME: get(env, "VERCEL_GIT_COMMIT_AUTHOR_NAME"),
+      /**
+       * The git SHA of the last successful deployment for the project and branch.
+       * NOTE: This Variable is only exposed when an Ignored Build Step is provided.
+       * @example "fa1eade47b73733d6312d5abfad33ce9e4068080"
+       */
+      VERCEL_GIT_PREVIOUS_SHA: get(env, "VERCEL_GIT_PREVIOUS_SHA"),
+      /**
+       * The pull request id the deployment was triggered by. If a deployment is created on a branch before a pull request is made, this value will be an empty string.
+       * @example "23"
+       */
+      VERCEL_GIT_PULL_REQUEST_ID: get(env, "VERCEL_GIT_PULL_REQUEST_ID")
+    });
+    var get = (env, key) => {
+      const value = env[key];
+      return value === "" ? void 0 : value;
+    };
+  }
+});
+
+// node_modules/@vercel/functions/get-context.js
+var require_get_context = __commonJS({
+  "node_modules/@vercel/functions/get-context.js"(exports, module) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var get_context_exports = {};
+    __export(get_context_exports, {
+      SYMBOL_FOR_REQ_CONTEXT: () => SYMBOL_FOR_REQ_CONTEXT,
+      getContext: () => getContext
+    });
+    module.exports = __toCommonJS(get_context_exports);
+    var SYMBOL_FOR_REQ_CONTEXT = /* @__PURE__ */ Symbol.for("@vercel/request-context");
+    function getContext() {
+      const fromSymbol = globalThis;
+      return fromSymbol[SYMBOL_FOR_REQ_CONTEXT]?.get?.() ?? {};
+    }
+  }
+});
+
+// node_modules/@vercel/functions/wait-until.js
+var require_wait_until = __commonJS({
+  "node_modules/@vercel/functions/wait-until.js"(exports, module) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var wait_until_exports = {};
+    __export(wait_until_exports, {
+      waitUntil: () => waitUntil4
+    });
+    module.exports = __toCommonJS(wait_until_exports);
+    var import_get_context = require_get_context();
+    var waitUntil4 = (promise) => {
+      if (promise === null || typeof promise !== "object" || typeof promise.then !== "function") {
+        throw new TypeError(
+          `waitUntil can only be called with a Promise, got ${typeof promise}`
+        );
+      }
+      return (0, import_get_context.getContext)().waitUntil?.(promise);
+    };
+  }
+});
+
+// node_modules/@vercel/functions/middleware.js
+var require_middleware = __commonJS({
+  "node_modules/@vercel/functions/middleware.js"(exports, module) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var middleware_exports = {};
+    __export(middleware_exports, {
+      next: () => next2,
+      rewrite: () => rewrite2
+    });
+    module.exports = __toCommonJS(middleware_exports);
+    function handleMiddlewareField(init, headers) {
+      if (init?.request?.headers) {
+        if (!(init.request.headers instanceof Headers)) {
+          throw new Error("request.headers must be an instance of Headers");
+        }
+        const keys = [];
+        for (const [key, value] of init.request.headers) {
+          headers.set("x-middleware-request-" + key, value);
+          keys.push(key);
+        }
+        headers.set("x-middleware-override-headers", keys.join(","));
+      }
+    }
+    function rewrite2(destination, init) {
+      const headers = new Headers(init?.headers ?? {});
+      headers.set("x-middleware-rewrite", String(destination));
+      handleMiddlewareField(init, headers);
+      return new Response(null, {
+        ...init,
+        headers
+      });
+    }
+    function next2(init) {
+      const headers = new Headers(init?.headers ?? {});
+      headers.set("x-middleware-next", "1");
+      handleMiddlewareField(init, headers);
+      return new Response(null, {
+        ...init,
+        headers
+      });
+    }
+  }
+});
+
+// node_modules/@vercel/functions/cache/in-memory-cache.js
+var require_in_memory_cache = __commonJS({
+  "node_modules/@vercel/functions/cache/in-memory-cache.js"(exports, module) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var in_memory_cache_exports = {};
+    __export(in_memory_cache_exports, {
+      InMemoryCache: () => InMemoryCache
+    });
+    module.exports = __toCommonJS(in_memory_cache_exports);
+    var InMemoryCache = class {
+      constructor() {
+        this.cache = {};
+      }
+      async get(key) {
+        const entry = this.cache[key];
+        if (entry) {
+          if (entry.ttl && entry.lastModified + entry.ttl * 1e3 < Date.now()) {
+            await this.delete(key);
+            return null;
+          }
+          return JSON.parse(entry.value);
+        }
+        return null;
+      }
+      async set(key, value, options) {
+        const serialized = JSON.stringify(value ?? null);
+        this.cache[key] = {
+          value: serialized,
+          lastModified: Date.now(),
+          ttl: options?.ttl,
+          tags: new Set(options?.tags || [])
+        };
+      }
+      async delete(key) {
+        delete this.cache[key];
+      }
+      async expireTag(tag) {
+        const tags = Array.isArray(tag) ? tag : [tag];
+        for (const key in this.cache) {
+          if (Object.prototype.hasOwnProperty.call(this.cache, key)) {
+            const entry = this.cache[key];
+            if (tags.some((t) => entry.tags.has(t))) {
+              delete this.cache[key];
+            }
+          }
+        }
+      }
+    };
+  }
+});
+
+// node_modules/@vercel/functions/cache/build-client.js
+var require_build_client = __commonJS({
+  "node_modules/@vercel/functions/cache/build-client.js"(exports, module) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var build_client_exports = {};
+    __export(build_client_exports, {
+      BuildCache: () => BuildCache
+    });
+    module.exports = __toCommonJS(build_client_exports);
+    var import_index = require_cache();
+    var BuildCache = class {
+      constructor({
+        endpoint,
+        headers,
+        onError,
+        timeout = 500
+      }) {
+        this.get = async (key) => {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), this.timeout);
+          try {
+            const res = await fetch(`${this.endpoint}${key}`, {
+              headers: this.headers,
+              method: "GET",
+              signal: controller.signal
+            });
+            if (res.status === 404) {
+              clearTimeout(timeoutId);
+              return null;
+            }
+            if (res.status === 200) {
+              const cacheState = res.headers.get(
+                import_index.HEADERS_VERCEL_CACHE_STATE
+              );
+              if (cacheState !== import_index.PkgCacheState.Fresh) {
+                res.body?.cancel?.();
+                clearTimeout(timeoutId);
+                return null;
+              }
+              const result = await res.json();
+              clearTimeout(timeoutId);
+              return result;
+            } else {
+              clearTimeout(timeoutId);
+              throw new Error(`Failed to get cache: ${res.statusText}`);
+            }
+          } catch (error) {
+            clearTimeout(timeoutId);
+            if (error.name === "AbortError") {
+              const timeoutError = new Error(
+                `Cache request timed out after ${this.timeout}ms`
+              );
+              timeoutError.stack = error.stack;
+              this.onError?.(timeoutError);
+            } else {
+              this.onError?.(error);
+            }
+            return null;
+          }
+        };
+        this.set = async (key, value, options) => {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), this.timeout);
+          try {
+            const optionalHeaders = {};
+            if (options?.ttl) {
+              optionalHeaders[import_index.HEADERS_VERCEL_REVALIDATE] = options.ttl.toString();
+            }
+            if (options?.tags && options.tags.length > 0) {
+              optionalHeaders[import_index.HEADERS_VERCEL_CACHE_TAGS] = options.tags.join(",");
+            }
+            if (options?.name) {
+              optionalHeaders[import_index.HEADERS_VERCEL_CACHE_ITEM_NAME] = options.name;
+            }
+            const res = await fetch(`${this.endpoint}${key}`, {
+              method: "POST",
+              headers: {
+                ...this.headers,
+                ...optionalHeaders
+              },
+              body: JSON.stringify(value),
+              signal: controller.signal
+            });
+            clearTimeout(timeoutId);
+            if (res.status !== 200) {
+              throw new Error(`Failed to set cache: ${res.status} ${res.statusText}`);
+            }
+          } catch (error) {
+            clearTimeout(timeoutId);
+            if (error.name === "AbortError") {
+              const timeoutError = new Error(
+                `Cache request timed out after ${this.timeout}ms`
+              );
+              timeoutError.stack = error.stack;
+              this.onError?.(timeoutError);
+            } else {
+              this.onError?.(error);
+            }
+          }
+        };
+        this.delete = async (key) => {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), this.timeout);
+          try {
+            const res = await fetch(`${this.endpoint}${key}`, {
+              method: "DELETE",
+              headers: this.headers,
+              signal: controller.signal
+            });
+            clearTimeout(timeoutId);
+            if (res.status !== 200) {
+              throw new Error(`Failed to delete cache: ${res.statusText}`);
+            }
+          } catch (error) {
+            clearTimeout(timeoutId);
+            if (error.name === "AbortError") {
+              const timeoutError = new Error(
+                `Cache request timed out after ${this.timeout}ms`
+              );
+              timeoutError.stack = error.stack;
+              this.onError?.(timeoutError);
+            } else {
+              this.onError?.(error);
+            }
+          }
+        };
+        this.expireTag = async (tag) => {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), this.timeout);
+          try {
+            if (Array.isArray(tag)) {
+              tag = tag.join(",");
+            }
+            const res = await fetch(`${this.endpoint}revalidate?tags=${tag}`, {
+              method: "POST",
+              headers: this.headers,
+              signal: controller.signal
+            });
+            clearTimeout(timeoutId);
+            if (res.status !== 200) {
+              throw new Error(`Failed to revalidate tag: ${res.statusText}`);
+            }
+          } catch (error) {
+            clearTimeout(timeoutId);
+            if (error.name === "AbortError") {
+              const timeoutError = new Error(
+                `Cache request timed out after ${this.timeout}ms`
+              );
+              timeoutError.stack = error.stack;
+              this.onError?.(timeoutError);
+            } else {
+              this.onError?.(error);
+            }
+          }
+        };
+        this.endpoint = endpoint;
+        this.headers = headers;
+        this.onError = onError;
+        this.timeout = timeout;
+      }
+    };
+  }
+});
+
+// node_modules/@vercel/functions/cache/index.js
+var require_cache = __commonJS({
+  "node_modules/@vercel/functions/cache/index.js"(exports, module) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var cache_exports = {};
+    __export(cache_exports, {
+      HEADERS_VERCEL_CACHE_ITEM_NAME: () => HEADERS_VERCEL_CACHE_ITEM_NAME,
+      HEADERS_VERCEL_CACHE_STATE: () => HEADERS_VERCEL_CACHE_STATE,
+      HEADERS_VERCEL_CACHE_TAGS: () => HEADERS_VERCEL_CACHE_TAGS,
+      HEADERS_VERCEL_REVALIDATE: () => HEADERS_VERCEL_REVALIDATE,
+      PkgCacheState: () => PkgCacheState,
+      getCache: () => getCache2
+    });
+    module.exports = __toCommonJS(cache_exports);
+    var import_get_context = require_get_context();
+    var import_in_memory_cache = require_in_memory_cache();
+    var import_build_client = require_build_client();
+    var defaultKeyHashFunction = (key) => {
+      let hash = 5381;
+      for (let i = 0; i < key.length; i++) {
+        hash = hash * 33 ^ key.charCodeAt(i);
+      }
+      return (hash >>> 0).toString(16);
+    };
+    var defaultNamespaceSeparator = "$";
+    var inMemoryCacheInstance = null;
+    var buildCacheInstance = null;
+    var getCache2 = (cacheOptions) => {
+      const resolveCache = () => {
+        let cache;
+        if ((0, import_get_context.getContext)().cache) {
+          cache = (0, import_get_context.getContext)().cache;
+        } else {
+          cache = getCacheImplementation(
+            process.env.SUSPENSE_CACHE_DEBUG === "true"
+          );
+        }
+        return cache;
+      };
+      return wrapWithKeyTransformation(
+        resolveCache,
+        createKeyTransformer(cacheOptions)
+      );
+    };
+    function createKeyTransformer(cacheOptions) {
+      const hashFunction = cacheOptions?.keyHashFunction || defaultKeyHashFunction;
+      return (key) => {
+        if (!cacheOptions?.namespace)
+          return hashFunction(key);
+        const separator = cacheOptions.namespaceSeparator || defaultNamespaceSeparator;
+        return `${cacheOptions.namespace}${separator}${hashFunction(key)}`;
+      };
+    }
+    function wrapWithKeyTransformation(resolveCache, makeKey) {
+      return {
+        get: (key) => {
+          return resolveCache().get(makeKey(key));
+        },
+        set: (key, value, options) => {
+          return resolveCache().set(makeKey(key), value, {
+            ...options,
+            name: options?.name ?? key
+          });
+        },
+        delete: (key) => {
+          return resolveCache().delete(makeKey(key));
+        },
+        expireTag: (tag) => {
+          return resolveCache().expireTag(tag);
+        }
+      };
+    }
+    var warnedCacheUnavailable = false;
+    function getCacheImplementation(debug) {
+      if (!inMemoryCacheInstance) {
+        inMemoryCacheInstance = new import_in_memory_cache.InMemoryCache();
+      }
+      if (process.env.RUNTIME_CACHE_DISABLE_BUILD_CACHE === "true") {
+        debug && console.log("Using InMemoryCache as build cache is disabled");
+        return inMemoryCacheInstance;
+      }
+      const { RUNTIME_CACHE_ENDPOINT, RUNTIME_CACHE_HEADERS } = process.env;
+      if (debug) {
+        console.log("Runtime cache environment variables:", {
+          RUNTIME_CACHE_ENDPOINT,
+          RUNTIME_CACHE_HEADERS
+        });
+      }
+      if (!RUNTIME_CACHE_ENDPOINT || !RUNTIME_CACHE_HEADERS) {
+        if (!warnedCacheUnavailable) {
+          console.warn(
+            "Runtime Cache unavailable in this environment. Falling back to in-memory cache."
+          );
+          warnedCacheUnavailable = true;
+        }
+        return inMemoryCacheInstance;
+      }
+      if (!buildCacheInstance) {
+        let parsedHeaders = {};
+        try {
+          parsedHeaders = JSON.parse(RUNTIME_CACHE_HEADERS);
+        } catch (e) {
+          console.error("Failed to parse RUNTIME_CACHE_HEADERS:", e);
+          return inMemoryCacheInstance;
+        }
+        let timeout = 500;
+        if (process.env.RUNTIME_CACHE_TIMEOUT) {
+          const parsed = parseInt(process.env.RUNTIME_CACHE_TIMEOUT, 10);
+          if (!isNaN(parsed) && parsed > 0) {
+            timeout = parsed;
+          } else {
+            console.warn(
+              `Invalid RUNTIME_CACHE_TIMEOUT value: "${process.env.RUNTIME_CACHE_TIMEOUT}". Using default: ${timeout}ms`
+            );
+          }
+        }
+        buildCacheInstance = new import_build_client.BuildCache({
+          endpoint: RUNTIME_CACHE_ENDPOINT,
+          headers: parsedHeaders,
+          onError: (error) => console.error(error),
+          timeout
+        });
+      }
+      return buildCacheInstance;
+    }
+    var PkgCacheState = /* @__PURE__ */ ((PkgCacheState2) => {
+      PkgCacheState2["Fresh"] = "fresh";
+      PkgCacheState2["Stale"] = "stale";
+      PkgCacheState2["Expired"] = "expired";
+      PkgCacheState2["NotFound"] = "notFound";
+      PkgCacheState2["Error"] = "error";
+      return PkgCacheState2;
+    })(PkgCacheState || {});
+    var HEADERS_VERCEL_CACHE_STATE = "x-vercel-cache-state";
+    var HEADERS_VERCEL_REVALIDATE = "x-vercel-revalidate";
+    var HEADERS_VERCEL_CACHE_TAGS = "x-vercel-cache-tags";
+    var HEADERS_VERCEL_CACHE_ITEM_NAME = "x-vercel-cache-item-name";
+  }
+});
+
+// node_modules/@vercel/functions/db-connections/index.js
+var require_db_connections = __commonJS({
+  "node_modules/@vercel/functions/db-connections/index.js"(exports, module) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var db_connections_exports = {};
+    __export(db_connections_exports, {
+      attachDatabasePool: () => attachDatabasePool2,
+      experimental_attachDatabasePool: () => experimental_attachDatabasePool2
+    });
+    module.exports = __toCommonJS(db_connections_exports);
+    var import_get_context = require_get_context();
+    var DEBUG = !!process.env.DEBUG;
+    function getIdleTimeout(dbPool) {
+      if ("options" in dbPool && dbPool.options) {
+        if ("idleTimeoutMillis" in dbPool.options) {
+          return typeof dbPool.options.idleTimeoutMillis === "number" ? dbPool.options.idleTimeoutMillis : 1e4;
+        }
+        if ("maxIdleTimeMS" in dbPool.options) {
+          return typeof dbPool.options.maxIdleTimeMS === "number" ? dbPool.options.maxIdleTimeMS : 0;
+        }
+        if ("status" in dbPool) {
+          return 5e3;
+        }
+        if ("connect" in dbPool && "execute" in dbPool) {
+          return 3e4;
+        }
+      }
+      if ("config" in dbPool && dbPool.config) {
+        if ("connectionConfig" in dbPool.config && dbPool.config.connectionConfig) {
+          return dbPool.config.connectionConfig.idleTimeout || 6e4;
+        }
+        if ("idleTimeout" in dbPool.config) {
+          return typeof dbPool.config.idleTimeout === "number" ? dbPool.config.idleTimeout : 6e4;
+        }
+      }
+      if ("poolTimeout" in dbPool) {
+        return typeof dbPool.poolTimeout === "number" ? dbPool.poolTimeout : 6e4;
+      }
+      if ("idleTimeout" in dbPool) {
+        return typeof dbPool.idleTimeout === "number" ? dbPool.idleTimeout : 0;
+      }
+      return 1e4;
+    }
+    var idleTimeout = null;
+    var idleTimeoutResolve = () => {
+    };
+    var bootTime = Date.now();
+    var maximumDuration = 15 * 60 * 1e3 - 1e3;
+    function waitUntilIdleTimeout(dbPool) {
+      if (!process.env.VERCEL_URL || // This is not set during builds where we don't need to wait for idle connections using the mechanism
+      !process.env.VERCEL_REGION) {
+        return;
+      }
+      if (idleTimeout) {
+        clearTimeout(idleTimeout);
+        idleTimeoutResolve();
+      }
+      const promise = new Promise((resolve) => {
+        idleTimeoutResolve = resolve;
+      });
+      const waitTime = Math.min(
+        getIdleTimeout(dbPool) + 100,
+        Math.max(100, maximumDuration - (Date.now() - bootTime))
+      );
+      idleTimeout = setTimeout(() => {
+        idleTimeoutResolve?.();
+        if (DEBUG) {
+          console.log("Database pool idle timeout reached. Releasing connections.");
+        }
+      }, waitTime);
+      const requestContext = (0, import_get_context.getContext)();
+      if (requestContext?.waitUntil) {
+        requestContext.waitUntil(promise);
+      } else {
+        console.warn("Pool release event triggered outside of request scope.");
+      }
+    }
+    function attachDatabasePool2(dbPool) {
+      if (idleTimeout) {
+        idleTimeoutResolve?.();
+        clearTimeout(idleTimeout);
+      }
+      if ("on" in dbPool && dbPool.on && "options" in dbPool && "idleTimeoutMillis" in dbPool.options) {
+        const pgPool = dbPool;
+        pgPool.on("release", () => {
+          if (DEBUG) {
+            console.log("Client released from pool");
+          }
+          waitUntilIdleTimeout(dbPool);
+        });
+        return;
+      } else if ("on" in dbPool && dbPool.on && "config" in dbPool && dbPool.config && "connectionConfig" in dbPool.config) {
+        const mysqlPool = dbPool;
+        mysqlPool.on("release", () => {
+          if (DEBUG) {
+            console.log("MySQL client released from pool");
+          }
+          waitUntilIdleTimeout(dbPool);
+        });
+        return;
+      } else if ("on" in dbPool && dbPool.on && "config" in dbPool && dbPool.config && "idleTimeout" in dbPool.config) {
+        const mysql2Pool = dbPool;
+        mysql2Pool.on("release", () => {
+          if (DEBUG) {
+            console.log("MySQL2/MariaDB client released from pool");
+          }
+          waitUntilIdleTimeout(dbPool);
+        });
+        return;
+      }
+      if ("on" in dbPool && dbPool.on && "options" in dbPool && dbPool.options && "maxIdleTimeMS" in dbPool.options) {
+        const mongoPool = dbPool;
+        mongoPool.on("connectionCheckedOut", () => {
+          if (DEBUG) {
+            console.log("MongoDB connection checked out");
+          }
+          waitUntilIdleTimeout(dbPool);
+        });
+        return;
+      }
+      if ("on" in dbPool && dbPool.on && "options" in dbPool && dbPool.options && "socket" in dbPool.options) {
+        const redisPool = dbPool;
+        redisPool.on("end", () => {
+          if (DEBUG) {
+            console.log("Redis connection ended");
+          }
+          waitUntilIdleTimeout(dbPool);
+        });
+        return;
+      }
+      throw new Error("Unsupported database pool type");
+    }
+    var experimental_attachDatabasePool2 = attachDatabasePool2;
+  }
+});
+
+// node_modules/@vercel/functions/purge/index.js
+var require_purge = __commonJS({
+  "node_modules/@vercel/functions/purge/index.js"(exports, module) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var purge_exports = {};
+    __export(purge_exports, {
+      dangerouslyDeleteBySrcImage: () => dangerouslyDeleteBySrcImage2,
+      dangerouslyDeleteByTag: () => dangerouslyDeleteByTag2,
+      invalidateBySrcImage: () => invalidateBySrcImage2,
+      invalidateByTag: () => invalidateByTag2
+    });
+    module.exports = __toCommonJS(purge_exports);
+    var import_get_context = require_get_context();
+    var invalidateByTag2 = (tag) => {
+      const api = (0, import_get_context.getContext)().purge;
+      if (api) {
+        return api.invalidateByTag(tag);
+      }
+      return Promise.resolve();
+    };
+    var dangerouslyDeleteByTag2 = (tag, options) => {
+      const api = (0, import_get_context.getContext)().purge;
+      if (api) {
+        return api.dangerouslyDeleteByTag(tag, options);
+      }
+      return Promise.resolve();
+    };
+    var invalidateBySrcImage2 = (src) => {
+      const api = (0, import_get_context.getContext)().purge;
+      return api ? api.invalidateBySrcImage(src) : Promise.resolve();
+    };
+    var dangerouslyDeleteBySrcImage2 = (src, options) => {
+      const api = (0, import_get_context.getContext)().purge;
+      return api ? api.dangerouslyDeleteBySrcImage(src, options) : Promise.resolve();
+    };
+  }
+});
+
+// node_modules/@vercel/functions/addcachetag/index.js
+var require_addcachetag = __commonJS({
+  "node_modules/@vercel/functions/addcachetag/index.js"(exports, module) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var addcachetag_exports = {};
+    __export(addcachetag_exports, {
+      addCacheTag: () => addCacheTag2
+    });
+    module.exports = __toCommonJS(addcachetag_exports);
+    var import_get_context = require_get_context();
+    var addCacheTag2 = (tag) => {
+      const addCacheTag22 = (0, import_get_context.getContext)().addCacheTag;
+      if (addCacheTag22) {
+        return addCacheTag22(tag);
+      }
+      return Promise.resolve();
+    };
+  }
+});
+
+// node_modules/@vercel/functions/websocket/index.js
+var require_websocket = __commonJS({
+  "node_modules/@vercel/functions/websocket/index.js"(exports, module) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var websocket_exports = {};
+    __export(websocket_exports, {
+      experimental_upgradeWebSocket: () => experimental_upgradeWebSocket2
+    });
+    module.exports = __toCommonJS(websocket_exports);
+    var import_get_context = require_get_context();
+    var DEFAULT_MAX_PAYLOAD = 256 * 1024;
+    async function loadWebSocketServer() {
+      try {
+        const ws = await import("ws");
+        return ws.WebSocketServer;
+      } catch {
+        throw new Error(
+          'The "ws" package is required for experimental_upgradeWebSocket(). Install it with: npm install ws'
+        );
+      }
+    }
+    async function experimental_upgradeWebSocket2(handler12, options = {}) {
+      const ctx = (0, import_get_context.getContext)();
+      if (typeof ctx.upgradeWebSocket !== "function") {
+        throw new Error(
+          "experimental_upgradeWebSocket is not available in the current runtime environment. This feature requires a Vercel runtime that supports WebSocket upgrades."
+        );
+      }
+      const WebSocketServer = await loadWebSocketServer();
+      const { req, socket, head } = ctx.upgradeWebSocket();
+      const wss = new WebSocketServer({
+        noServer: true,
+        maxPayload: options.maxPayload ?? DEFAULT_MAX_PAYLOAD
+      });
+      const ws = await new Promise((resolve, reject) => {
+        const cleanup = () => {
+          socket.removeListener("error", onError);
+          socket.removeListener("close", onClose);
+        };
+        const rejectUpgrade = (err) => {
+          cleanup();
+          if (err instanceof Error) {
+            reject(err);
+            return;
+          }
+          const error = new Error("WebSocket upgrade failed");
+          error.cause = err;
+          reject(error);
+        };
+        const resolveUpgrade = (ws2) => {
+          cleanup();
+          resolve(ws2);
+        };
+        const onError = (err) => rejectUpgrade(err);
+        const onClose = () => rejectUpgrade(
+          new Error("socket closed before the WebSocket upgrade completed")
+        );
+        socket.once("error", onError);
+        socket.once("close", onClose);
+        try {
+          wss.handleUpgrade(req, socket, head, resolveUpgrade);
+        } catch (err) {
+          rejectUpgrade(err);
+        }
+      });
+      try {
+        await handler12(ws);
+      } catch (err) {
+        ws.close(1011, "WebSocket handler failed");
+        throw err;
+      }
+      return new Response(null, { status: 204 });
+    }
+  }
+});
+
+// node_modules/@vercel/functions/index.js
+var require_functions = __commonJS({
+  "node_modules/@vercel/functions/index.js"(exports, module) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var src_exports = {};
+    __export(src_exports, {
+      addCacheTag: () => import_addcachetag.addCacheTag,
+      attachDatabasePool: () => import_db_connections.attachDatabasePool,
+      dangerouslyDeleteBySrcImage: () => import_purge.dangerouslyDeleteBySrcImage,
+      dangerouslyDeleteByTag: () => import_purge.dangerouslyDeleteByTag,
+      experimental_attachDatabasePool: () => import_db_connections.experimental_attachDatabasePool,
+      experimental_upgradeWebSocket: () => import_websocket.experimental_upgradeWebSocket,
+      geolocation: () => import_headers.geolocation,
+      getCache: () => import_cache.getCache,
+      getEnv: () => import_get_env.getEnv,
+      invalidateBySrcImage: () => import_purge.invalidateBySrcImage,
+      invalidateByTag: () => import_purge.invalidateByTag,
+      ipAddress: () => import_headers.ipAddress,
+      next: () => import_middleware.next,
+      rewrite: () => import_middleware.rewrite,
+      waitUntil: () => import_wait_until.waitUntil
+    });
+    module.exports = __toCommonJS(src_exports);
+    var import_headers = require_headers();
+    var import_get_env = require_get_env();
+    var import_wait_until = require_wait_until();
+    var import_middleware = require_middleware();
+    var import_cache = require_cache();
+    var import_db_connections = require_db_connections();
+    var import_purge = require_purge();
+    var import_addcachetag = require_addcachetag();
+    var import_websocket = require_websocket();
+  }
+});
+
 // server/server-data.ts
 var encoder = new TextEncoder();
 var firebaseApiKey = process.env.FIREBASE_WEB_API_KEY || process.env.VITE_FIREBASE_API_KEY || "AIzaSyCQenus-MpVsnfsiGMIKVr66Ag7TikasEk";
@@ -1623,23 +2835,23 @@ function validateSocialPost(input, now = Date.now()) {
   return { text, mediaUrl, targets, scheduledAt, recurrence, maxRuns };
 }
 function nextSocialOccurrence(current, recurrence) {
-  const next = new Date(current);
-  if (!Number.isFinite(next.getTime())) throw new Error("INVALID_SCHEDULE");
+  const next2 = new Date(current);
+  if (!Number.isFinite(next2.getTime())) throw new Error("INVALID_SCHEDULE");
   if (recurrence === "daily" || recurrence === "weekdays") {
-    next.setUTCDate(next.getUTCDate() + 1);
+    next2.setUTCDate(next2.getUTCDate() + 1);
     if (recurrence === "weekdays") {
-      while (next.getUTCDay() === 0 || next.getUTCDay() === 6) next.setUTCDate(next.getUTCDate() + 1);
+      while (next2.getUTCDay() === 0 || next2.getUTCDay() === 6) next2.setUTCDate(next2.getUTCDate() + 1);
     }
   } else if (recurrence === "weekly") {
-    next.setUTCDate(next.getUTCDate() + 7);
+    next2.setUTCDate(next2.getUTCDate() + 7);
   } else {
-    const day = next.getUTCDate();
-    next.setUTCDate(1);
-    next.setUTCMonth(next.getUTCMonth() + 1);
-    const lastDay = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
-    next.setUTCDate(Math.min(day, lastDay));
+    const day = next2.getUTCDate();
+    next2.setUTCDate(1);
+    next2.setUTCMonth(next2.getUTCMonth() + 1);
+    const lastDay = new Date(Date.UTC(next2.getUTCFullYear(), next2.getUTCMonth() + 1, 0)).getUTCDate();
+    next2.setUTCDate(Math.min(day, lastDay));
   }
-  return next.toISOString();
+  return next2.toISOString();
 }
 
 // server/scheduler-store.ts
@@ -1723,9 +2935,12 @@ async function denoSchedulerReadiness(projectId, accessToken) {
 }
 
 // server/orin-api-auth.ts
+var import_functions = __toESM(require_functions(), 1);
+var orinApiRateLimitPerMinute = 600;
 var keyPattern = /^orin_live_([A-Za-z0-9_-]{14})_([A-Za-z0-9_-]{43})$/;
 var stringArray = (document, name) => (document?.fields?.[name]?.arrayValue?.values || []).flatMap((value) => value.stringValue ? [value.stringValue] : []);
-function bearer(req) {
+var routeCache = /* @__PURE__ */ new Map();
+function orinApiKeyFrom(req) {
   const value = req.headers?.authorization || req.headers?.Authorization;
   const header = Array.isArray(value) ? value[0] || "" : value || "";
   return header.startsWith("Bearer ") ? header.slice(7).trim() : "";
@@ -1736,31 +2951,41 @@ async function hashOrinApiKey(key) {
 async function reserveRateLimit(projectId, accessToken, keyId) {
   const minute = Math.floor(Date.now() / 6e4);
   const bucketId = await stableId("orin-api-rate", keyId, String(minute));
-  const path = `orinApiRateLimits/${bucketId}`;
-  const created = await commitWrites(projectId, accessToken, [{
-    update: { name: documentName(projectId, path), fields: { count: integerValue(1), expiresAt: timestampValue(new Date((minute + 3) * 6e4).toISOString()) } },
-    currentDocument: { exists: false }
-  }], true);
-  if (created) return;
-  const existing = await getDocument(projectId, accessToken, path);
-  if (fieldInteger(existing, "count") >= 120) throw new Error("RATE_LIMITED");
-  await commitWrites(projectId, accessToken, [{
-    transform: { document: documentName(projectId, path), fieldTransforms: [{ fieldPath: "count", increment: integerValue(1) }] },
-    currentDocument: { exists: true }
-  }]);
+  const response = await fetch(`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents:commit`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ writes: [{
+      update: { name: documentName(projectId, `orinApiRateLimits/${bucketId}`), fields: { expiresAt: timestampValue(new Date((minute + 3) * 6e4).toISOString()) } },
+      updateMask: { fieldPaths: ["expiresAt"] },
+      updateTransforms: [{ fieldPath: "count", increment: integerValue(1) }]
+    }] }),
+    signal: AbortSignal.timeout(1e4)
+  });
+  if (!response.ok) throw new Error("SERVER_STORAGE_WRITE_FAILED");
+  const payload = await response.json().catch(() => ({}));
+  const count2 = Number(payload.writeResults?.[0]?.transformResults?.[0]?.integerValue || 1);
+  const rateLimit = { limit: orinApiRateLimitPerMinute, remaining: Math.max(0, orinApiRateLimitPerMinute - count2), resetSeconds: 60 - Math.floor(Date.now() % 6e4 / 1e3) };
+  if (count2 > orinApiRateLimitPerMinute) throw Object.assign(new Error("RATE_LIMITED"), { rateLimit });
+  return rateLimit;
 }
 async function authorizeOrinApiKey(req, requiredScope) {
-  const key = bearer(req);
+  const key = orinApiKeyFrom(req);
   const match = key.match(keyPattern);
   if (!match) throw new Error("UNAUTHENTICATED");
   const [, keyId] = match;
   const { projectId, accessToken } = await googleAccessToken();
-  const route = await getDocument(projectId, accessToken, `orinApiKeyRoutes/${keyId}`);
+  const cached = routeCache.get(keyId);
+  const route = cached && cached.expiresAt > Date.now() ? cached.route : await getDocument(projectId, accessToken, `orinApiKeyRoutes/${keyId}`);
+  if (!cached || cached.expiresAt <= Date.now()) {
+    if (routeCache.size > 500) routeCache.clear();
+    routeCache.set(keyId, { expiresAt: Date.now() + 3e4, route });
+  }
   const scopes = stringArray(route, "scopes");
-  if (!route || fieldBoolean(route, "revoked") || !constantTimeEqual(fieldString(route, "keyHash"), await hashOrinApiKey(key)) || !scopes.includes(requiredScope)) throw new Error("FORBIDDEN");
-  await reserveRateLimit(projectId, accessToken, keyId);
+  if (!route || fieldBoolean(route, "revoked") || !constantTimeEqual(fieldString(route, "keyHash"), await hashOrinApiKey(key))) throw new Error("UNAUTHENTICATED");
+  if (!scopes.includes(requiredScope)) throw new Error("FORBIDDEN");
+  const rateLimit = await reserveRateLimit(projectId, accessToken, keyId);
   const workspaceId = fieldString(route, "workspaceId");
-  await commitWrites(projectId, accessToken, [
+  (0, import_functions.waitUntil)(commitWrites(projectId, accessToken, [
     {
       transform: { document: documentName(projectId, `orinApiKeyRoutes/${keyId}`), fieldTransforms: [{ fieldPath: "usageCount", increment: integerValue(1) }, { fieldPath: "lastUsedAt", setToServerValue: "REQUEST_TIME" }] },
       currentDocument: { exists: true }
@@ -1769,8 +2994,8 @@ async function authorizeOrinApiKey(req, requiredScope) {
       transform: { document: documentName(projectId, `workspaces/${workspaceId}/apiKeys/${keyId}`), fieldTransforms: [{ fieldPath: "usageCount", increment: integerValue(1) }, { fieldPath: "lastUsedAt", setToServerValue: "REQUEST_TIME" }] },
       currentDocument: { exists: true }
     }
-  ]).catch(() => void 0);
-  return { keyId, workspaceId, scopes, actorId: fieldString(route, "createdBy") };
+  ]).catch(() => void 0));
+  return { keyId, workspaceId, scopes, actorId: fieldString(route, "createdBy"), rateLimit };
 }
 
 // server/social-analytics.ts
@@ -2408,13 +3633,13 @@ async function runScheduledPost(projectId, accessToken, workspaceId, postId) {
   const status = fieldString(post, "status");
   if (status === "publishing" && !fieldBoolean(post, "completed")) return { ok: true, busy: true };
   if (status !== "scheduled") {
-    const next2 = fieldBoolean(post, "completed") ? await scheduleNextAutopost(projectId, accessToken, workspaceId, postId, post) : null;
-    return { ok: true, duplicate: true, next: next2 };
+    const next3 = fieldBoolean(post, "completed") ? await scheduleNextAutopost(projectId, accessToken, workspaceId, postId, post) : null;
+    return { ok: true, duplicate: true, next: next3 };
   }
   if (!await reserveScheduledPost(projectId, accessToken, workspaceId, postId, post)) return { ok: true, busy: true };
   const outcome = await deliverStoredPost(projectId, accessToken, workspaceId, postId, post);
-  const next = await scheduleNextAutopost(projectId, accessToken, workspaceId, postId, post);
-  return { ok: true, postId, ...outcome, next };
+  const next2 = await scheduleNextAutopost(projectId, accessToken, workspaceId, postId, post);
+  return { ok: true, postId, ...outcome, next: next2 };
 }
 async function sweepScheduledPosts(projectId, accessToken) {
   const jobs = await listDueScheduledJobs(projectId, accessToken, "social", (/* @__PURE__ */ new Date()).toISOString(), 100);
@@ -2785,18 +4010,18 @@ function buildMessengerText(recipientId, text) {
   return { recipient: { id: recipientId }, messaging_type: "RESPONSE", message: { text: text.slice(0, 2e3) } };
 }
 function validatePayMongoCredential(value) {
-  const secretKey = clean3(value.secretKey, 200);
+  const secretKey2 = clean3(value.secretKey, 200);
   const webhookSecret = clean3(value.webhookSecret, 300);
   const rawNumber = clean3(value.gcashNumber, 20).replace(/[\s-]/g, "");
   const gcashNumber = rawNumber.startsWith("+63") ? `0${rawNumber.slice(3)}` : rawNumber;
   const gcashAccountName = clean3(value.gcashAccountName, 100);
-  if (!/^sk_(?:test|live)_[A-Za-z0-9_-]{16,}$/.test(secretKey) || webhookSecret.length < 16) throw new Error("INVALID_PAYMONGO_CREDENTIALS");
+  if (!/^sk_(?:test|live)_[A-Za-z0-9_-]{16,}$/.test(secretKey2) || webhookSecret.length < 16) throw new Error("INVALID_PAYMONGO_CREDENTIALS");
   if ((gcashNumber || gcashAccountName) && (!/^09\d{9}$/.test(gcashNumber) || !gcashAccountName)) throw new Error("INVALID_GCASH_ACCOUNT");
-  return { provider: "paymongo", secretKey, webhookSecret, liveMode: secretKey.startsWith("sk_live_"), gcashNumber, gcashAccountName };
+  return { provider: "paymongo", secretKey: secretKey2, webhookSecret, liveMode: secretKey2.startsWith("sk_live_"), gcashNumber, gcashAccountName };
 }
-async function testPayMongoSecret(secretKey) {
+async function testPayMongoSecret(secretKey2) {
   const response = await fetch("https://api.paymongo.com/v1/webhooks", {
-    headers: { Authorization: `Basic ${btoa(`${secretKey}:`)}`, Accept: "application/json" },
+    headers: { Authorization: `Basic ${btoa(`${secretKey2}:`)}`, Accept: "application/json" },
     signal: AbortSignal.timeout(1e4)
   });
   if (!response.ok) throw new Error(response.status === 401 ? "PAYMONGO_REJECTED_CREDENTIALS" : "PAYMONGO_UNAVAILABLE");
@@ -2933,6 +4158,231 @@ async function handleCommerce(req, action) {
   throw new Error("INVALID_REQUEST");
 }
 
+// server/contacts.ts
+var contactStages = ["new", "engaged", "qualified", "won", "lost"];
+var idPattern = /^[A-Za-z0-9_-]{1,200}$/;
+var customFieldKey = /^[A-Za-z_][A-Za-z0-9_]{0,59}$/;
+var secretKey = /token|secret|password|api_?key|private_?key/i;
+var upsertKeys = /* @__PURE__ */ new Set(["id", "workspaceId", "name", "email", "phone", "stage", "tags", "addTags", "removeTags", "customFields"]);
+var clean4 = (value, maximum) => typeof value === "string" ? value.replace(/[\u0000-\u001f]/g, "").trim().slice(0, maximum) : "";
+var idOf = (document) => document.name?.split("/").pop() || "";
+function normalizeEmail(value) {
+  const email = clean4(value, 180).toLowerCase();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("INVALID_REQUEST");
+  return email;
+}
+function normalizePhone(value) {
+  const raw = clean4(value, 40);
+  if (!raw) return "";
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length < 7 || digits.length > 15) throw new Error("INVALID_REQUEST");
+  if (/^09\d{9}$/.test(digits)) return `+63${digits.slice(1)}`;
+  if (raw.startsWith("+") || /^639\d{9}$/.test(digits)) return `+${digits}`;
+  return digits;
+}
+function tagList(value) {
+  if (!Array.isArray(value) || value.length > 100) throw new Error("INVALID_REQUEST");
+  return [...new Set(value.map((item) => clean4(item, 80)).filter(Boolean))];
+}
+function customFieldValues(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("INVALID_REQUEST");
+  const entries = Object.entries(value);
+  if (entries.length > 50) throw new Error("INVALID_REQUEST");
+  return entries.map(([key, item]) => {
+    if (secretKey.test(key)) throw new Error("SECRET_FIELD_FORBIDDEN");
+    if (!customFieldKey.test(key)) throw new Error("INVALID_REQUEST");
+    if (typeof item === "string") return [key, clean4(item, 1e3)];
+    if (typeof item === "number" && Number.isFinite(item) || typeof item === "boolean") return [key, item];
+    throw new Error("INVALID_REQUEST");
+  });
+}
+function contactJson(document) {
+  const data = firestoreDocumentToJson(document);
+  const text = (name) => typeof data[name] === "string" ? data[name] : "";
+  const list = (name) => Array.isArray(data[name]) ? data[name].filter((item) => typeof item === "string") : [];
+  return {
+    id: text("id"),
+    // A name set in the CRM or through the API wins over the name a channel reports.
+    name: text("customName") || text("name"),
+    email: text("email"),
+    phone: text("phone"),
+    stage: text("stage") || "new",
+    tags: list("tags"),
+    channels: list("channels"),
+    customFields: data.customFields && typeof data.customFields === "object" && !Array.isArray(data.customFields) ? data.customFields : {},
+    source: text("sourceProvider"),
+    lastSeenAt: text("lastSeenAt"),
+    createdAt: text("createdAt") || text("_createdAt"),
+    updatedAt: text("updatedAt") || text("_updatedAt")
+  };
+}
+async function listContacts(projectId, accessToken, workspaceId, query) {
+  const base = `workspaces/${workspaceId}`;
+  if (query.id) {
+    if (!idPattern.test(query.id)) throw new Error("INVALID_REQUEST");
+    const document = await getDocument(projectId, accessToken, `${base}/contacts/${query.id}`);
+    if (!document) throw new Error("RESOURCE_NOT_FOUND");
+    return { contacts: [contactJson(document)], nextCursor: "" };
+  }
+  const filters = [
+    query.email ? ["email", "EQUAL", stringValue(normalizeEmail(query.email))] : null,
+    query.phone ? ["phone", "EQUAL", stringValue(normalizePhone(query.phone))] : null,
+    query.tag ? ["tags", "ARRAY_CONTAINS", stringValue(clean4(query.tag, 80))] : null
+  ].filter((filter) => filter !== null);
+  const since = query.updatedSince ? new Date(query.updatedSince) : null;
+  if (since && !Number.isFinite(since.getTime())) throw new Error("INVALID_REQUEST");
+  if (filters.length + (since ? 1 : 0) > 1) throw new Error("INVALID_REQUEST");
+  const limit = Math.min(200, Math.max(1, Math.trunc(Number(query.limit)) || 50));
+  const reference = (id) => ({ referenceValue: documentName(projectId, `${base}/contacts/${id}`) });
+  const byName = { field: { fieldPath: "__name__" }, direction: "ASCENDING" };
+  let startAt;
+  if (query.cursor) {
+    const [id, updatedAt] = query.cursor.split("~");
+    if (!idPattern.test(id || "") || (since ? !Number.isFinite(new Date(updatedAt || "").getTime()) : Boolean(updatedAt))) throw new Error("INVALID_REQUEST");
+    startAt = { values: since ? [timestampValue(updatedAt), reference(id)] : [reference(id)], before: false };
+  }
+  const documents = await queryDocuments(projectId, accessToken, base, {
+    from: [{ collectionId: "contacts" }],
+    ...filters[0] ? { where: { fieldFilter: { field: { fieldPath: filters[0][0] }, op: filters[0][1], value: filters[0][2] } } } : {},
+    ...since ? { where: { fieldFilter: { field: { fieldPath: "updatedAt" }, op: "GREATER_THAN_OR_EQUAL", value: timestampValue(since.toISOString()) } } } : {},
+    orderBy: since ? [{ field: { fieldPath: "updatedAt" }, direction: "ASCENDING" }, byName] : [byName],
+    ...startAt ? { startAt } : {},
+    limit: limit + 1
+  });
+  const page = documents.slice(0, limit);
+  const last = documents.length > limit ? page[page.length - 1] : null;
+  return {
+    contacts: page.map(contactJson),
+    nextCursor: last ? since ? `${idOf(last)}~${last.fields?.updatedAt?.timestampValue || ""}` : idOf(last) : ""
+  };
+}
+async function findOne(projectId, accessToken, workspaceId, field, value) {
+  const [document] = await queryDocuments(projectId, accessToken, `workspaces/${workspaceId}`, {
+    from: [{ collectionId: "contacts" }],
+    where: { fieldFilter: { field: { fieldPath: field }, op: "EQUAL", value: stringValue(value) } },
+    limit: 1
+  });
+  return document || null;
+}
+async function upsertContact(projectId, accessToken, workspaceId, actorId, input, retried = false) {
+  if (Object.keys(input).some((key) => !upsertKeys.has(key))) throw new Error("INVALID_REQUEST");
+  const base = `workspaces/${workspaceId}`;
+  const id = clean4(input.id, 200);
+  if (id && !idPattern.test(id)) throw new Error("INVALID_REQUEST");
+  const name = clean4(input.name, 160);
+  const email = normalizeEmail(input.email);
+  const phone = normalizePhone(input.phone);
+  const stage = clean4(input.stage, 20);
+  if (stage && !contactStages.includes(stage)) throw new Error("INVALID_REQUEST");
+  const tags = "tags" in input ? tagList(input.tags) : null;
+  const addTags = "addTags" in input ? tagList(input.addTags) : [];
+  const removeTags = "removeTags" in input ? tagList(input.removeTags) : [];
+  const custom = "customFields" in input ? customFieldValues(input.customFields) : [];
+  const [byId, byEmail, byPhone] = await Promise.all([
+    id ? getDocument(projectId, accessToken, `${base}/contacts/${id}`) : null,
+    email ? findOne(projectId, accessToken, workspaceId, "email", email) : null,
+    phone ? findOne(projectId, accessToken, workspaceId, "phone", phone) : null
+  ]);
+  if (id && !byId) throw new Error("RESOURCE_NOT_FOUND");
+  const matches = [byId, byEmail, byPhone].filter((document) => Boolean(document));
+  if (new Set(matches.map(idOf)).size > 1) throw new Error("CONTACT_CONFLICT");
+  const existing = matches[0] || null;
+  if (!existing && !name && !email && !phone) throw new Error("INVALID_REQUEST");
+  const contactId = existing ? idOf(existing) : `c_${(await stableId("contact", workspaceId, email || phone || crypto.randomUUID())).slice(0, 24)}`;
+  const contactName = documentName(projectId, `${base}/contacts/${contactId}`);
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const fields = {};
+  if (name) {
+    fields.name = stringValue(name);
+    fields.customName = stringValue(name);
+  }
+  if ("email" in input) fields.email = stringValue(email);
+  if ("phone" in input) fields.phone = stringValue(phone);
+  if (stage) fields.stage = stringValue(stage);
+  const updateTransforms = [{ fieldPath: "updatedAt", setToServerValue: "REQUEST_TIME" }];
+  if (tags || addTags.length && removeTags.length) {
+    const base2 = tags || (existing ? contactJson(existing).tags : []);
+    fields.tags = stringArrayValue([.../* @__PURE__ */ new Set([...base2, ...addTags])].filter((tag) => !removeTags.includes(tag)));
+  } else if (addTags.length) updateTransforms.push({ fieldPath: "tags", appendMissingElements: { values: addTags.map(stringValue) } });
+  else if (removeTags.length) updateTransforms.push({ fieldPath: "tags", removeAllFromArray: { values: removeTags.map(stringValue) } });
+  const changes = Object.keys(fields).length + custom.length + addTags.length + removeTags.length;
+  if (existing && !changes) return { contact: contactJson(existing), created: false };
+  const event = {
+    update: { name: documentName(projectId, `${base}/events/contact_${crypto.randomUUID().replaceAll("-", "")}`), fields: {
+      type: stringValue(existing ? "contact.updated" : "contact.created"),
+      status: stringValue("succeeded"),
+      provider: stringValue(actorId.startsWith("api_") ? "api" : "crm"),
+      contactId: stringValue(contactId),
+      actorUserId: stringValue(actorId),
+      occurredAt: timestampValue(now)
+    } },
+    currentDocument: { exists: false }
+  };
+  const write = existing ? {
+    update: { name: contactName, fields: { ...fields, ...custom.length ? { customFields: jsonToFirestoreValue(Object.fromEntries(custom)) } : {} } },
+    // Custom fields merge key by key, so one integration never wipes another's fields.
+    updateMask: { fieldPaths: [...Object.keys(fields), ...custom.map(([key]) => `customFields.${key}`)] },
+    updateTransforms,
+    currentDocument: { exists: true }
+  } : {
+    update: { name: contactName, fields: {
+      handle: stringValue(""),
+      channels: stringArrayValue([]),
+      sourceProvider: stringValue(actorId.startsWith("api_") ? "api" : "manual"),
+      createdBy: stringValue(actorId),
+      createdAt: timestampValue(now),
+      ...fields,
+      name: stringValue(name || email || phone),
+      email: stringValue(email),
+      phone: stringValue(phone),
+      stage: stringValue(stage || "new"),
+      tags: fields.tags || stringArrayValue([]),
+      customFields: jsonToFirestoreValue(Object.fromEntries(custom))
+    } },
+    updateTransforms,
+    currentDocument: { exists: false }
+  };
+  const accepted = await commitWrites(projectId, accessToken, [write, event], true);
+  if (!accepted) {
+    if (retried) throw new Error("CONTACT_CONFLICT");
+    return upsertContact(projectId, accessToken, workspaceId, actorId, input, true);
+  }
+  const saved = await getDocument(projectId, accessToken, `${base}/contacts/${contactId}`);
+  if (!saved) throw new Error("RESOURCE_NOT_FOUND");
+  if (existing && (tags || addTags.length || removeTags.length)) await syncConversationTags(projectId, accessToken, workspaceId, contactId, contactJson(saved).tags);
+  return { contact: contactJson(saved), created: !existing };
+}
+async function deleteContact(projectId, accessToken, workspaceId, actorId, id) {
+  if (!idPattern.test(id)) throw new Error("INVALID_REQUEST");
+  const base = `workspaces/${workspaceId}`;
+  if (!await getDocument(projectId, accessToken, `${base}/contacts/${id}`)) throw new Error("RESOURCE_NOT_FOUND");
+  await commitWrites(projectId, accessToken, [
+    { delete: documentName(projectId, `${base}/contacts/${id}`) },
+    { update: { name: documentName(projectId, `${base}/events/contact_${crypto.randomUUID().replaceAll("-", "")}`), fields: {
+      type: stringValue("contact.deleted"),
+      status: stringValue("succeeded"),
+      provider: stringValue(actorId.startsWith("api_") ? "api" : "crm"),
+      contactId: stringValue(id),
+      actorUserId: stringValue(actorId),
+      occurredAt: timestampValue((/* @__PURE__ */ new Date()).toISOString())
+    } }, currentDocument: { exists: false } }
+  ]);
+  return { deleted: id };
+}
+async function syncConversationTags(projectId, accessToken, workspaceId, contactId, tags) {
+  const conversations = await queryDocuments(projectId, accessToken, `workspaces/${workspaceId}`, {
+    from: [{ collectionId: "conversations" }],
+    where: { fieldFilter: { field: { fieldPath: "contactId" }, op: "EQUAL", value: stringValue(contactId) } },
+    limit: 20
+  });
+  if (!conversations.length) return;
+  await commitWrites(projectId, accessToken, conversations.map((conversation) => ({
+    update: { name: conversation.name, fields: { contactTags: stringArrayValue(tags) } },
+    updateMask: { fieldPaths: ["contactTags"] },
+    currentDocument: { exists: true }
+  })));
+}
+
 // server/control-plane.ts
 var resources = {
   workspace: { mutable: ["update"], description: "Workspace identity and plan metadata." },
@@ -2959,7 +4409,7 @@ var resources = {
   notifications: { collection: "notifications", description: "Workspace team notifications." }
 };
 var secretField = /^(?:accessToken|refreshToken|apiKey|secret|token|ciphertext|iv|keyHash|password|privateKey|clientSecret|webhookSecret)$/i;
-var idPattern = /^[A-Za-z0-9_-]{1,200}$/;
+var idPattern2 = /^[A-Za-z0-9_-]{1,200}$/;
 var triggerOptions = /* @__PURE__ */ new Set(["New conversation", "Lead captured", "Human escalation", "Conversation resolved", "Order or booking attributed"]);
 var actionOptions = /* @__PURE__ */ new Set(["Send to n8n", "Add a contact tag", "Create a follow-up task", "Notify a team member", "Call a verified webhook"]);
 var automationStatuses = /* @__PURE__ */ new Set(["draft", "active", "paused"]);
@@ -2970,7 +4420,7 @@ function cleanText4(value, maximum, required = false) {
 }
 function safeId2(value, required = true) {
   const id = cleanText4(value, 200);
-  if (required && !id || id && !idPattern.test(id)) throw new Error("INVALID_REQUEST");
+  if (required && !id || id && !idPattern2.test(id)) throw new Error("INVALID_REQUEST");
   return id;
 }
 function object(value) {
@@ -3015,6 +4465,8 @@ var controlPlaneManifest = {
   },
   resources: Object.entries(resources).map(([name, definition]) => ({ name, ...definition })),
   externalActions: [
+    { name: "contacts.find", endpoint: "/api/orin/v1/contacts", method: "GET" },
+    { name: "contacts.upsert", endpoint: "/api/orin/v1/contacts", method: "POST" },
     { name: "inbox.reply", endpoint: "/api/widget/message", method: "POST", mode: "team_reply" },
     { name: "inbox.crm.update", endpoint: "/api/widget/message", method: "POST", mode: "crm_update" },
     { name: "inbox.ai.resume", endpoint: "/api/widget/message", method: "POST", mode: "resume_ai" },
@@ -3032,7 +4484,7 @@ var controlPlaneManifest = {
     { name: "communications.sms.send", endpoint: "/api/communications/send_sms", method: "POST" }
   ]
 };
-async function readControlResource(projectId, accessToken, workspaceId, resource, id = "", parentId = "", requestedLimit = 100) {
+async function readControlResource(projectId, accessToken, workspaceId, resource, id = "", parentId = "", requestedLimit = 100, cursor = "") {
   safeId2(workspaceId);
   const definition = resources[resource];
   if (!definition) throw new Error("RESOURCE_NOT_FOUND");
@@ -3040,8 +4492,16 @@ async function readControlResource(projectId, accessToken, workspaceId, resource
   const path = resourcePath(workspaceId, resource, id, parentId);
   if (resource === "workspace" || id) return { resource, item: documentJson(await getDocument(projectId, accessToken, path)) };
   const limit = Math.min(200, Math.max(1, Number(requestedLimit) || 100));
-  const documents = await listDocuments(projectId, accessToken, path, limit);
-  return { resource, items: documents.map(documentJson), count: documents.length, limit };
+  const segments = path.split("/");
+  const collectionId = segments.pop();
+  const documents = await queryDocuments(projectId, accessToken, segments.join("/"), {
+    from: [{ collectionId }],
+    orderBy: [{ field: { fieldPath: "__name__" }, direction: "ASCENDING" }],
+    ...cursor ? { startAt: { values: [{ referenceValue: documentName(projectId, `${path}/${safeId2(cursor)}`) }], before: false } } : {},
+    limit: limit + 1
+  });
+  const page = documents.slice(0, limit);
+  return { resource, items: page.map(documentJson), count: page.length, limit, nextCursor: documents.length > limit ? page[page.length - 1].name?.split("/").pop() || "" : "" };
 }
 function timestampOrEmpty(value) {
   if (value === void 0 || value === "") throw new Error("INVALID_REQUEST");
@@ -3101,10 +4561,20 @@ function validateAutomation(data, exists) {
   return result;
 }
 function validateContact(data, exists) {
-  assertAllowedKeys(data, ["name", "handle", "profilePhotoUrl", "locale", "timezone", "sourceProvider", "channels", "tags", "customFields"]);
+  assertAllowedKeys(data, ["name", "email", "phone", "stage", "handle", "profilePhotoUrl", "locale", "timezone", "sourceProvider", "channels", "tags", "customFields"]);
   assertNoSecrets(data);
   const result = {};
-  if ("name" in data || !exists) result.name = cleanText4(data.name, 160, true);
+  if ("name" in data || !exists) {
+    result.name = cleanText4(data.name, 160, true);
+    result.customName = result.name;
+  }
+  if ("email" in data) result.email = normalizeEmail(data.email);
+  if ("phone" in data) result.phone = normalizePhone(data.phone);
+  if ("stage" in data) {
+    const stage = cleanText4(data.stage, 20, true);
+    if (!contactStages.includes(stage)) throw new Error("INVALID_REQUEST");
+    result.stage = stage;
+  }
   for (const key of ["handle", "profilePhotoUrl", "locale", "timezone", "sourceProvider"]) if (key in data) result[key] = cleanText4(data[key], key === "profilePhotoUrl" ? 2e3 : 200);
   if ("channels" in data) result.channels = stringList(data.channels, 30, 100);
   if ("tags" in data) result.tags = stringList(data.tags, 100, 80);
@@ -3234,6 +4704,523 @@ function withoutPrivatePlan(plan) {
 }
 
 // server/orin-api.ts
+var import_functions2 = __toESM(require_functions(), 1);
+
+// server/webhook-connector.ts
+import { resolve4, resolve6 } from "node:dns/promises";
+import { request as httpsRequest } from "node:https";
+import { isIP } from "node:net";
+var encoder11 = new TextEncoder();
+var decoder5 = new TextDecoder();
+function clean5(value, maximum) {
+  return typeof value === "string" ? value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, maximum) : "";
+}
+function normalizedHostname(value) {
+  return value.toLowerCase().replace(/^\[/, "").replace(/\]$/, "").replace(/\.$/, "");
+}
+function publicIpv4(value) {
+  const parts = value.split(".").map(Number);
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return false;
+  const [a, b, c] = parts;
+  if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+  if (a === 100 && b >= 64 && b <= 127) return false;
+  if (a === 169 && b === 254) return false;
+  if (a === 172 && b >= 16 && b <= 31) return false;
+  if (a === 192 && (b === 168 || b === 0 && (c === 0 || c === 2))) return false;
+  if (a === 198 && (b === 18 || b === 19 || b === 51 && c === 100)) return false;
+  if (a === 203 && b === 0 && c === 113) return false;
+  return true;
+}
+function publicIpv6(value) {
+  const address = normalizedHostname(value);
+  const sides = address.split("::");
+  if (!address || sides.length > 2) return false;
+  const parseSide = (side) => side ? side.split(":").map((part) => Number.parseInt(part, 16)) : [];
+  const left = parseSide(sides[0]);
+  const right = parseSide(sides[1] || "");
+  const missing = 8 - left.length - right.length;
+  const words = sides.length === 2 ? [...left, ...Array.from({ length: missing }, () => 0), ...right] : left;
+  if (sides.length === 2 && missing < 1 || words.length !== 8 || words.some((word) => !Number.isInteger(word) || word < 0 || word > 65535)) return false;
+  if (words[0] < 8192 || words[0] > 16383) return false;
+  if (words[0] === 8194) return false;
+  if (words[0] === 8193 && words[1] === 0) return false;
+  if (words[0] === 8193 && words[1] === 3512) return false;
+  if (words[0] === 8193 && (words[1] & 65520) === 16) return false;
+  if (words[0] === 8193 && (words[1] & 65520) === 32) return false;
+  return true;
+}
+function isPublicWebhookAddress(value) {
+  const version = isIP(normalizedHostname(value));
+  if (version === 4) return publicIpv4(normalizedHostname(value));
+  if (version === 6) return publicIpv6(normalizedHostname(value));
+  return false;
+}
+function validatePublicWebhookUrl(value) {
+  const raw = clean5(value, 1e3);
+  if (!raw) throw new Error("WEBHOOK_URL_INVALID");
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error("WEBHOOK_URL_INVALID");
+  }
+  const hostname = normalizedHostname(url.hostname);
+  if (url.protocol !== "https:" || url.username || url.password || url.port && url.port !== "443" || !hostname || hostname === "localhost" || hostname.endsWith(".localhost") || hostname.endsWith(".local") || hostname.endsWith(".internal") || url.hash) throw new Error("WEBHOOK_URL_INVALID");
+  if (isIP(hostname) && !isPublicWebhookAddress(hostname)) throw new Error("WEBHOOK_URL_PRIVATE");
+  return { url: url.toString(), hostname };
+}
+async function assertPublicWebhookHost(hostname) {
+  const normalized = normalizedHostname(hostname);
+  if (isIP(normalized)) {
+    if (!isPublicWebhookAddress(normalized)) throw new Error("WEBHOOK_URL_PRIVATE");
+    return { address: normalized, family: isIP(normalized) };
+  }
+  const [ipv4, ipv6] = await Promise.allSettled([resolve4(normalized), resolve6(normalized)]);
+  const addresses = [
+    ...ipv4.status === "fulfilled" ? ipv4.value : [],
+    ...ipv6.status === "fulfilled" ? ipv6.value : []
+  ];
+  if (!addresses.length) throw new Error("WEBHOOK_HOST_UNAVAILABLE");
+  if (addresses.some((address2) => !isPublicWebhookAddress(address2))) throw new Error("WEBHOOK_URL_PRIVATE");
+  const address = addresses[0];
+  return { address, family: isIP(address) };
+}
+var postPinnedWebhook = async ({ url, hostname, resolved, headers, body, timeoutMs = 6e3, maxResponseBytes = 8192 }) => {
+  const destination = validatePublicWebhookUrl(url);
+  if (destination.hostname !== normalizedHostname(hostname) || !isPublicWebhookAddress(resolved.address)) throw new Error("WEBHOOK_URL_PRIVATE");
+  const lookup = (_hostname, options, callback) => {
+    if (typeof options === "object" && options.all) {
+      callback(null, [{ address: resolved.address, family: resolved.family }]);
+      return;
+    }
+    callback(null, resolved.address, resolved.family);
+  };
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const fail = (cause) => {
+      if (settled) return;
+      settled = true;
+      reject(cause);
+    };
+    const request = httpsRequest(destination.url, {
+      method: "POST",
+      headers: { ...headers, "Content-Length": Buffer.byteLength(body).toString() },
+      lookup,
+      servername: isIP(destination.hostname) ? void 0 : destination.hostname,
+      agent: false,
+      timeout: timeoutMs
+    }, (response) => {
+      const chunks = [];
+      let size = 0;
+      response.on("data", (chunk) => {
+        const value = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        size += value.byteLength;
+        if (size > maxResponseBytes) {
+          response.destroy(new Error("WEBHOOK_RESPONSE_TOO_LARGE"));
+          return;
+        }
+        chunks.push(value);
+      });
+      response.once("error", fail);
+      response.once("end", () => {
+        if (settled) return;
+        settled = true;
+        const status = response.statusCode || 0;
+        resolve({
+          ok: status >= 200 && status < 300,
+          status,
+          contentType: String(response.headers["content-type"] || ""),
+          body: Buffer.concat(chunks).toString("utf8")
+        });
+      });
+    });
+    request.once("timeout", () => {
+      const timeout = new Error("WEBHOOK_TIMEOUT");
+      timeout.name = "TimeoutError";
+      request.destroy(timeout);
+    });
+    request.once("error", fail);
+    request.end(body);
+  });
+};
+async function decryptVerifiedWebhook(document) {
+  const keyBytes = base64ToBytes((process.env.CONNECTOR_ENCRYPTION_KEY || "").trim());
+  const ciphertext = fieldString(document, "ciphertext");
+  const iv = fieldString(document, "iv");
+  if (!document || keyBytes.byteLength !== 32 || !ciphertext || !iv) return null;
+  try {
+    const key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
+    const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(iv), tagLength: 128 }, key, base64ToBytes(ciphertext));
+    const value = JSON.parse(decoder5.decode(plaintext));
+    if (value.provider !== "webhook" || typeof value.webhookUrl !== "string" || typeof value.signingSecret !== "string" || value.signingSecret.length < 32 || typeof value.hostname !== "string") return null;
+    const destination = validatePublicWebhookUrl(value.webhookUrl);
+    if (destination.hostname !== normalizedHostname(value.hostname)) return null;
+    return { provider: "webhook", webhookUrl: destination.url, signingSecret: value.signingSecret, hostname: destination.hostname };
+  } catch {
+    return null;
+  }
+}
+
+// server/n8n-delivery.ts
+var encoder12 = new TextEncoder();
+var decoder6 = new TextDecoder();
+var followUpDelays = /* @__PURE__ */ new Set([15, 60, 240, 1440, 4320, 10080]);
+function cleanText5(value, maximum) {
+  return typeof value === "string" ? value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, maximum) : "";
+}
+function fieldStringArray5(document, name) {
+  return (document?.fields?.[name]?.arrayValue?.values || []).flatMap((value) => value.stringValue ? [value.stringValue] : []);
+}
+function fieldMap(document, name) {
+  return document.fields?.[name]?.mapValue?.fields || {};
+}
+function configString(config, name) {
+  return config[name]?.stringValue || "";
+}
+function configNumber(config, name) {
+  const value = config[name];
+  return Number(value?.integerValue ?? value?.doubleValue ?? Number.NaN);
+}
+function encodedPath2(path) {
+  return path.split("/").map(encodeURIComponent).join("/");
+}
+async function listDocuments2(projectId, accessToken, path) {
+  const documents = [];
+  let pageToken = "";
+  for (let page = 0; page < 5; page += 1) {
+    const url = new URL(`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${encodedPath2(path)}`);
+    url.searchParams.set("pageSize", "100");
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(8e3)
+    });
+    if (response.status === 404) return documents;
+    if (!response.ok) throw new Error("SERVER_STORAGE_READ_FAILED");
+    const payload = await response.json();
+    documents.push(...payload.documents || []);
+    pageToken = payload.nextPageToken || "";
+    if (!pageToken) break;
+  }
+  return documents;
+}
+async function decryptN8n(document) {
+  const keyBytes = base64ToBytes((process.env.CONNECTOR_ENCRYPTION_KEY || "").trim());
+  const ciphertext = fieldString(document, "ciphertext");
+  const iv = fieldString(document, "iv");
+  if (!document || keyBytes.byteLength !== 32 || !ciphertext || !iv) return null;
+  try {
+    const key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
+    const ivBytes = base64ToBytes(iv);
+    const cipherBytes = base64ToBytes(ciphertext);
+    const ivCopy = new Uint8Array(ivBytes.byteLength);
+    const cipherCopy = new Uint8Array(cipherBytes.byteLength);
+    ivCopy.set(ivBytes);
+    cipherCopy.set(cipherBytes);
+    const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: ivCopy.buffer, tagLength: 128 }, key, cipherCopy.buffer);
+    const value = JSON.parse(decoder6.decode(plaintext));
+    if (value.provider !== "n8n" || value.deployment !== "n8n_cloud" || typeof value.webhookUrl !== "string" || typeof value.signingSecret !== "string" || value.signingSecret.length < 20) return null;
+    const webhook = new URL(value.webhookUrl);
+    if (webhook.protocol !== "https:" || webhook.username || webhook.password || webhook.port && webhook.port !== "443" || webhook.hostname !== "n8n.cloud" && !webhook.hostname.endsWith(".n8n.cloud") || !webhook.pathname.startsWith("/webhook/")) return null;
+    return { webhookUrl: webhook.toString(), signingSecret: value.signingSecret };
+  } catch {
+    return null;
+  }
+}
+function automationTriggerLabels(type) {
+  if (type === "conversation.started") return ["New conversation"];
+  if (type === "lead.captured") return ["Lead captured"];
+  if (type === "conversation.escalated") return ["Human escalation", "Human escalation requested"];
+  if (type === "conversation.resolved") return ["Conversation resolved"];
+  return ["Order or booking attributed", "Attributed order or booking"];
+}
+function normalizeAutomationTag(value) {
+  return cleanText5(value, 32).replace(/\s+/g, " ");
+}
+function normalizeFollowUpDelay(value) {
+  const delay = Number(value);
+  return Number.isInteger(delay) && followUpDelays.has(delay) ? delay : 0;
+}
+function normalizeNotificationTitle(value) {
+  return cleanText5(value, 100).replace(/\s+/g, " ");
+}
+async function loadAutomationContext(projectId, accessToken, workspaceId) {
+  const [connection, vault, webhookConnection, webhookVault, automationDocuments] = await Promise.all([
+    getDocument(projectId, accessToken, `workspaces/${workspaceId}/connections/n8n`),
+    getDocument(projectId, accessToken, `workspaces/${workspaceId}/connectorVault/n8n`),
+    getDocument(projectId, accessToken, `workspaces/${workspaceId}/connections/webhook`),
+    getDocument(projectId, accessToken, `workspaces/${workspaceId}/connectorVault/webhook`),
+    listDocuments2(projectId, accessToken, `workspaces/${workspaceId}/automations`)
+  ]);
+  const [credential, webhookCredential] = await Promise.all([decryptN8n(vault), decryptVerifiedWebhook(webhookVault)]);
+  const automations = automationDocuments.flatMap((document) => {
+    const id = document.name?.split("/").pop() || "";
+    if (!id || fieldString(document, "status") !== "active") return [];
+    return [{
+      id,
+      name: fieldString(document, "name") || "Untitled automation",
+      trigger: fieldString(document, "trigger"),
+      action: fieldString(document, "action"),
+      config: fieldMap(document, "actionConfig")
+    }];
+  });
+  return {
+    desiredChannels: fieldStringArray5(connection, "desiredChannels"),
+    n8nHealthy: fieldString(connection, "status") === "connected" && fieldString(connection, "health") === "healthy" && Boolean(credential),
+    n8nWebhookUrl: credential?.webhookUrl || "",
+    n8nSigningSecret: credential?.signingSecret || "",
+    webhookHealthy: fieldString(webhookConnection, "status") === "connected" && fieldString(webhookConnection, "health") === "healthy" && Boolean(webhookCredential),
+    webhookUrl: webhookCredential?.webhookUrl || "",
+    webhookHostname: webhookCredential?.hostname || "",
+    webhookSigningSecret: webhookCredential?.signingSecret || "",
+    automations
+  };
+}
+function runFields(event, automation, destination, status, error) {
+  return {
+    eventId: stringValue(event.id),
+    eventType: stringValue(event.type),
+    destination: stringValue(destination),
+    status: stringValue(status),
+    automationId: stringValue(automation.id),
+    automationName: stringValue(automation.name),
+    automationIds: stringArrayValue([automation.id]),
+    action: stringValue(automation.action),
+    error: stringValue(error.slice(0, 240)),
+    occurredAt: timestampValue(event.occurredAt),
+    updatedAt: timestampValue((/* @__PURE__ */ new Date()).toISOString())
+  };
+}
+async function recordBuiltInFailure(projectId, accessToken, event, automation, destination, error) {
+  const runId = await stableId("automation-run", event.id, automation.id);
+  await commitWrites(projectId, accessToken, [{
+    update: { name: documentName(projectId, `workspaces/${event.workspaceId}/automationRuns/${runId}`), fields: runFields(event, automation, destination, "failed", error) },
+    currentDocument: { exists: false }
+  }], true);
+}
+async function addContactTag(projectId, accessToken, event, automation) {
+  const tag = normalizeAutomationTag(configString(automation.config, "tag"));
+  if (!tag) return recordBuiltInFailure(projectId, accessToken, event, automation, "contact", "Automation tag is missing");
+  if (!/^[A-Za-z0-9_-]{8,128}$/.test(event.contactId)) return recordBuiltInFailure(projectId, accessToken, event, automation, "contact", "Event has no customer record");
+  const contactPath = `workspaces/${event.workspaceId}/contacts/${event.contactId}`;
+  if (!await getDocument(projectId, accessToken, contactPath)) return recordBuiltInFailure(projectId, accessToken, event, automation, "contact", "Customer record was not found");
+  const runId = await stableId("automation-run", event.id, automation.id);
+  const accepted = await commitWrites(projectId, accessToken, [
+    {
+      transform: {
+        document: documentName(projectId, contactPath),
+        fieldTransforms: [
+          { fieldPath: "tags", appendMissingElements: { values: [stringValue(tag)] } },
+          { fieldPath: "updatedAt", setToServerValue: "REQUEST_TIME" }
+        ]
+      },
+      currentDocument: { exists: true }
+    },
+    {
+      update: { name: documentName(projectId, `workspaces/${event.workspaceId}/automationRuns/${runId}`), fields: runFields(event, automation, "contact", "succeeded", "") },
+      currentDocument: { exists: false }
+    }
+  ], true);
+  if (accepted || await getDocument(projectId, accessToken, `workspaces/${event.workspaceId}/automationRuns/${runId}`)) return;
+  await recordBuiltInFailure(projectId, accessToken, event, automation, "contact", "Customer record was not found");
+}
+async function createFollowUpTask(projectId, accessToken, event, automation) {
+  const title = cleanText5(configString(automation.config, "taskTitle"), 120);
+  const delayMinutes = normalizeFollowUpDelay(configNumber(automation.config, "delayMinutes"));
+  if (!title || !delayMinutes) return recordBuiltInFailure(projectId, accessToken, event, automation, "follow-up tasks", "Follow-up configuration is incomplete");
+  const [taskId, runId] = await Promise.all([
+    stableId("automation-task", event.id, automation.id),
+    stableId("automation-run", event.id, automation.id)
+  ]);
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const dueAt = new Date(Date.now() + delayMinutes * 6e4).toISOString();
+  await commitWrites(projectId, accessToken, [
+    {
+      update: { name: documentName(projectId, `workspaces/${event.workspaceId}/tasks/${taskId}`), fields: {
+        title: stringValue(title),
+        status: stringValue("open"),
+        contactId: stringValue(event.contactId),
+        contactName: stringValue(event.contactName || "Customer"),
+        conversationId: stringValue(event.conversationId || ""),
+        channel: stringValue(event.channel),
+        eventId: stringValue(event.id),
+        eventType: stringValue(event.type),
+        automationId: stringValue(automation.id),
+        automationName: stringValue(automation.name),
+        dueAt: timestampValue(dueAt),
+        createdAt: timestampValue(now),
+        updatedAt: timestampValue(now)
+      } },
+      currentDocument: { exists: false }
+    },
+    {
+      update: { name: documentName(projectId, `workspaces/${event.workspaceId}/automationRuns/${runId}`), fields: runFields(event, automation, "follow-up tasks", "succeeded", "") },
+      currentDocument: { exists: false }
+    }
+  ], true);
+}
+async function notifyTeamMember(projectId, accessToken, event, automation) {
+  const recipientId = cleanText5(configString(automation.config, "memberId"), 200);
+  const title = normalizeNotificationTitle(configString(automation.config, "notificationTitle"));
+  if (!/^[A-Za-z0-9_-]{8,200}$/.test(recipientId) || !title) return recordBuiltInFailure(projectId, accessToken, event, automation, "team notification", "Team notification configuration is incomplete");
+  const member = await getDocument(projectId, accessToken, `workspaces/${event.workspaceId}/members/${recipientId}`);
+  if (!member || !["owner", "admin", "editor", "viewer"].includes(fieldString(member, "role"))) return recordBuiltInFailure(projectId, accessToken, event, automation, "team notification", "The selected team member no longer has access");
+  const [notificationId, runId] = await Promise.all([
+    stableId("automation-notification", event.id, automation.id, recipientId),
+    stableId("automation-run", event.id, automation.id)
+  ]);
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const detail = [event.contactName || "Customer", event.channel, cleanText5(event.preview || event.body, 160)].filter(Boolean).join(" \xB7 ").slice(0, 240);
+  const accepted = await commitWrites(projectId, accessToken, [
+    {
+      update: { name: documentName(projectId, `workspaces/${event.workspaceId}/notifications/${notificationId}`), fields: {
+        recipientId: stringValue(recipientId),
+        title: stringValue(title),
+        body: stringValue(detail),
+        status: stringValue("unread"),
+        eventId: stringValue(event.id),
+        eventType: stringValue(event.type),
+        contactId: stringValue(event.contactId),
+        conversationId: stringValue(event.conversationId || ""),
+        automationId: stringValue(automation.id),
+        automationName: stringValue(automation.name),
+        createdAt: timestampValue(now),
+        updatedAt: timestampValue(now)
+      } },
+      currentDocument: { exists: false }
+    },
+    {
+      update: { name: documentName(projectId, `workspaces/${event.workspaceId}/automationRuns/${runId}`), fields: runFields(event, automation, "team notification", "succeeded", "") },
+      currentDocument: { exists: false }
+    }
+  ], true);
+  if (accepted || await getDocument(projectId, accessToken, `workspaces/${event.workspaceId}/automationRuns/${runId}`)) return;
+  await recordBuiltInFailure(projectId, accessToken, event, automation, "team notification", "The notification could not be created");
+}
+async function recordN8nRun(projectId, accessToken, event, status, automationIds, responseStatus, error) {
+  const runId = await stableId("automation-run", event.id, "n8n");
+  await commitWrites(projectId, accessToken, [{
+    update: { name: documentName(projectId, `workspaces/${event.workspaceId}/automationRuns/${runId}`), fields: {
+      eventId: stringValue(event.id),
+      eventType: stringValue(event.type),
+      destination: stringValue("n8n"),
+      status: stringValue(status),
+      automationIds: stringArrayValue(automationIds),
+      responseStatus: integerValue(responseStatus),
+      error: stringValue(error.slice(0, 240)),
+      occurredAt: timestampValue(event.occurredAt),
+      updatedAt: timestampValue((/* @__PURE__ */ new Date()).toISOString())
+    } }
+  }]);
+}
+function bytesToHex4(value) {
+  return [...value].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+async function deliverN8n(projectId, accessToken, event, context, automationIds) {
+  if (!context.n8nHealthy) {
+    await recordN8nRun(projectId, accessToken, event, "failed", automationIds, 0, "n8n connection is not healthy");
+    return;
+  }
+  const body = JSON.stringify({
+    id: event.id,
+    event: event.type,
+    source: "ORIN AI",
+    workspace_id: event.workspaceId,
+    occurred_at: event.occurredAt,
+    channel: event.channel,
+    contact: { id: event.contactId, name: event.contactName },
+    conversation: event.conversationId ? { id: event.conversationId, preview: event.preview || "" } : null,
+    data: event.body ? { message: event.body } : {},
+    automation_ids: automationIds
+  });
+  const key = await crypto.subtle.importKey("raw", encoder12.encode(context.n8nSigningSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = bytesToHex4(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder12.encode(body))));
+  try {
+    const response = await fetch(context.n8nWebhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "User-Agent": "ORIN-AI-Automation/1.0", "X-ORIN-Event": event.type, "X-ORIN-Delivery": event.id, "X-ORIN-Signature-256": `sha256=${signature}` },
+      body,
+      redirect: "error",
+      signal: AbortSignal.timeout(5e3)
+    });
+    await recordN8nRun(projectId, accessToken, event, response.ok ? "succeeded" : "failed", automationIds, response.status, response.ok ? "" : `n8n returned HTTP ${response.status}`);
+  } catch (cause) {
+    await recordN8nRun(projectId, accessToken, event, "failed", automationIds, 0, cause instanceof Error && cause.name === "TimeoutError" ? "n8n timed out" : "n8n delivery failed");
+  }
+}
+async function deliverVerifiedWebhook(projectId, accessToken, event, automation, context) {
+  if (!context.webhookHealthy) return recordBuiltInFailure(projectId, accessToken, event, automation, "verified webhook", "Verified webhook connection is not healthy");
+  const runId = await stableId("automation-run", event.id, automation.id);
+  const runPath = `workspaces/${event.workspaceId}/automationRuns/${runId}`;
+  const reserved = await commitWrites(projectId, accessToken, [{
+    update: { name: documentName(projectId, runPath), fields: {
+      ...runFields(event, automation, "verified webhook", "processing", ""),
+      responseStatus: integerValue(0)
+    } },
+    currentDocument: { exists: false }
+  }], true);
+  if (!reserved) return;
+  const body = JSON.stringify({
+    id: event.id,
+    event: event.type,
+    source: "ORIN AI",
+    workspace_id: event.workspaceId,
+    occurred_at: event.occurredAt,
+    channel: event.channel,
+    contact: { id: event.contactId, name: event.contactName },
+    conversation: event.conversationId ? { id: event.conversationId, preview: event.preview || "" } : null,
+    data: event.body ? { message: event.body } : {},
+    automation: { id: automation.id, name: automation.name }
+  });
+  try {
+    const resolved = await assertPublicWebhookHost(context.webhookHostname);
+    const key = await crypto.subtle.importKey("raw", encoder12.encode(context.webhookSigningSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const signature = bytesToHex4(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder12.encode(body))));
+    const response = await (context.webhookTransport || postPinnedWebhook)({
+      url: context.webhookUrl,
+      hostname: context.webhookHostname,
+      resolved,
+      headers: { "Content-Type": "application/json", "User-Agent": "ORIN-AI-Automation/1.0", "X-ORIN-Event": event.type, "X-ORIN-Delivery": event.id, "X-ORIN-Signature-256": `sha256=${signature}` },
+      body,
+      timeoutMs: 6e3,
+      maxResponseBytes: 8192
+    });
+    await commitWrites(projectId, accessToken, [{
+      update: { name: documentName(projectId, runPath), fields: {
+        ...runFields(event, automation, "verified webhook", response.ok ? "succeeded" : "failed", response.ok ? "" : `Webhook returned HTTP ${response.status}`),
+        responseStatus: integerValue(response.status)
+      } }
+    }]);
+  } catch (cause) {
+    const error = cause instanceof Error && cause.message === "WEBHOOK_URL_PRIVATE" ? "Webhook hostname resolved to a private address" : cause instanceof Error && cause.name === "TimeoutError" ? "Webhook timed out" : "Webhook delivery failed";
+    await commitWrites(projectId, accessToken, [{
+      update: { name: documentName(projectId, runPath), fields: {
+        ...runFields(event, automation, "verified webhook", "failed", error),
+        responseStatus: integerValue(0)
+      } }
+    }]);
+  }
+}
+async function deliverAutomationEvent(projectId, accessToken, event, contextPromise) {
+  const context = await (contextPromise || loadAutomationContext(projectId, accessToken, event.workspaceId));
+  const labels = automationTriggerLabels(event.type);
+  const matches = context.automations.filter((automation) => labels.includes(automation.trigger));
+  const builtIns = matches.flatMap((automation) => {
+    if (automation.action === "Add a contact tag") return [addContactTag(projectId, accessToken, event, automation).catch(() => recordBuiltInFailure(projectId, accessToken, event, automation, "contact", "Contact tag action could not be completed"))];
+    if (automation.action === "Create a follow-up task") return [createFollowUpTask(projectId, accessToken, event, automation).catch(() => recordBuiltInFailure(projectId, accessToken, event, automation, "follow-up tasks", "Follow-up task could not be created"))];
+    if (automation.action === "Notify a team member") return [notifyTeamMember(projectId, accessToken, event, automation).catch(() => recordBuiltInFailure(projectId, accessToken, event, automation, "team notification", "Team notification could not be created"))];
+    if (automation.action === "Call a verified webhook") return [deliverVerifiedWebhook(projectId, accessToken, event, automation, context).catch(() => recordBuiltInFailure(projectId, accessToken, event, automation, "verified webhook", "Webhook delivery could not be completed"))];
+    return [];
+  });
+  const n8nAutomationIds = matches.filter((automation) => automation.action === "Send to n8n").map((automation) => automation.id);
+  const n8nSubscribed = context.desiredChannels.some((channel) => labels.includes(channel)) || n8nAutomationIds.length > 0;
+  await Promise.allSettled([
+    ...builtIns,
+    ...n8nSubscribed ? [deliverN8n(projectId, accessToken, event, context, n8nAutomationIds)] : []
+  ]);
+}
+
+// server/orin-api.ts
 var readScopes = ["workspace:read", "inbox:read", "analytics:read", "publishing:read"];
 var automationScopes = [...readScopes, "publishing:write"];
 var developerScopes = [
@@ -3256,7 +5243,7 @@ var developerScopes = [
   "team:write"
 ];
 var queryValue8 = (value) => Array.isArray(value) ? value[0] || "" : value || "";
-var clean4 = (value, maximum = 500) => typeof value === "string" ? value.trim().slice(0, maximum) : "";
+var clean6 = (value, maximum = 500) => typeof value === "string" ? value.trim().slice(0, maximum) : "";
 var stringArray2 = (document, name) => (document?.fields?.[name]?.arrayValue?.values || []).flatMap((value) => value.stringValue ? [value.stringValue] : []);
 var fieldNumber2 = (document, name) => {
   const value = Number(document?.fields?.[name]?.doubleValue ?? document?.fields?.[name]?.integerValue ?? 0);
@@ -3294,7 +5281,7 @@ async function listKeys(req, workspaceId) {
 }
 async function createKey(req, workspaceId, body) {
   const { account, projectId, accessToken } = await requireOwner(req, workspaceId);
-  const name = clean4(body.name, 80) || "ORIN CLI";
+  const name = clean6(body.name, 80) || "ORIN CLI";
   const mode = body.mode === "developer" ? "developer" : body.mode === "automation" ? "automation" : "read";
   const scopes = mode === "developer" ? developerScopes : mode === "automation" ? automationScopes : readScopes;
   const idBytes = crypto.getRandomValues(new Uint8Array(10));
@@ -3322,7 +5309,7 @@ async function createKey(req, workspaceId, body) {
 }
 async function revokeKey(req, workspaceId, body) {
   const { projectId, accessToken } = await requireOwner(req, workspaceId);
-  const keyId = clean4(body.keyId, 32);
+  const keyId = clean6(body.keyId, 32);
   if (!/^[A-Za-z0-9_-]{12,24}$/.test(keyId)) throw new Error("INVALID_REQUEST");
   const now = (/* @__PURE__ */ new Date()).toISOString();
   await commitWrites(projectId, accessToken, [
@@ -3407,10 +5394,18 @@ async function logs(projectId, accessToken, workspaceId, requestedLimit) {
     occurredAt: fieldTimestamp(event, "occurredAt")
   }));
 }
-async function handleOrinApi(req) {
-  const action = clean4(queryValue8(req.query?.action), 40) || "status";
+async function handleOrinApi(req, setHeader = () => void 0) {
+  const action = clean6(queryValue8(req.query?.action), 40) || "status";
   const body = bodyOf4(req);
-  const workspaceId = clean4(body.workspaceId || queryValue8(req.query?.workspaceId), 200);
+  const workspaceId = clean6(body.workspaceId || queryValue8(req.query?.workspaceId), 200);
+  if (action === "contacts" && (req.method === "POST" || req.method === "DELETE") && !orinApiKeyFrom(req).startsWith("orin_live_")) {
+    if (!/^[A-Za-z0-9_-]{8,200}$/.test(workspaceId)) throw new Error("INVALID_REQUEST");
+    const account = await verifyFirebaseAccount(req);
+    const { projectId: projectId2, accessToken: accessToken2 } = await googleAccessToken();
+    await requireWorkspaceRole(projectId2, accessToken2, workspaceId, account.localId, req.method === "DELETE" ? ["owner", "admin"] : void 0);
+    if (req.method === "DELETE") return { ok: true, ...await deleteContact(projectId2, accessToken2, workspaceId, account.localId, clean6(body.id || queryValue8(req.query?.id), 200)) };
+    return { ok: true, ...await upsertContact(projectId2, accessToken2, workspaceId, account.localId, body) };
+  }
   if (action === "keys") {
     if (!/^[A-Za-z0-9_-]{8,200}$/.test(workspaceId)) throw new Error("INVALID_REQUEST");
     if (req.method === "GET") return { ok: true, keys: await listKeys(req, workspaceId) };
@@ -3418,7 +5413,7 @@ async function handleOrinApi(req) {
     if (req.method === "DELETE") return { ok: true, ...await revokeKey(req, workspaceId, body) };
     throw new Error("METHOD_NOT_ALLOWED");
   }
-  const resource = clean4(queryValue8(req.query?.resource), 60);
+  const resource = clean6(queryValue8(req.query?.resource), 60);
   const resourceScope = {
     agents: "agents:read",
     knowledgeSources: "agents:read",
@@ -3443,13 +5438,35 @@ async function handleOrinApi(req) {
     apiKeys: "workspace:write",
     workspace: "workspace:read"
   };
-  const requiredScope = action === "resource" ? resourceScope[resource] || "workspace:read" : action === "plan" || action === "apply" ? "workspace:write" : action === "inbox" ? "inbox:read" : action === "analytics" || action === "logs" ? "analytics:read" : action === "campaigns" ? "publishing:read" : "workspace:read";
+  const requiredScope = action === "resource" ? resourceScope[resource] || "workspace:read" : action === "contacts" ? req.method === "GET" ? "contacts:read" : "contacts:write" : action === "plan" || action === "apply" ? "workspace:write" : action === "inbox" ? "inbox:read" : action === "analytics" || action === "logs" ? "analytics:read" : action === "campaigns" ? "publishing:read" : "workspace:read";
   const principal = await authorizeOrinApiKey(req, requiredScope);
+  setHeader("X-RateLimit-Limit", String(principal.rateLimit.limit));
+  setHeader("X-RateLimit-Remaining", String(principal.rateLimit.remaining));
+  setHeader("X-RateLimit-Reset", String(principal.rateLimit.resetSeconds));
   const { projectId, accessToken } = await googleAccessToken();
+  const text = (name, maximum = 200) => clean6(queryValue8(req.query?.[name]), maximum);
+  if (action === "contacts" && req.method === "GET") return {
+    ok: true,
+    ...await listContacts(projectId, accessToken, principal.workspaceId, { id: text("id"), email: text("email"), phone: text("phone", 40), tag: text("tag", 80), updatedSince: text("updatedSince", 40), limit: Number(text("limit", 10)) || 50, cursor: text("cursor", 260) })
+  };
+  if (action === "contacts" && req.method === "POST") {
+    const result = await upsertContact(projectId, accessToken, principal.workspaceId, `api_${principal.keyId}`, body);
+    if (result.created) (0, import_functions2.waitUntil)(deliverAutomationEvent(projectId, accessToken, {
+      id: `lead_api_${result.contact.id}`,
+      type: "lead.captured",
+      workspaceId: principal.workspaceId,
+      channel: "API",
+      contactId: result.contact.id,
+      contactName: result.contact.name,
+      occurredAt: (/* @__PURE__ */ new Date()).toISOString()
+    }).catch(() => void 0));
+    return { ok: true, ...result };
+  }
+  if (action === "contacts" && req.method === "DELETE") return { ok: true, ...await deleteContact(projectId, accessToken, principal.workspaceId, `api_${principal.keyId}`, clean6(body.id, 200) || text("id")) };
   if (action === "schema" && req.method === "GET") return { ok: true, controlPlane: controlPlaneManifest };
   if (action === "resource" && req.method === "GET") return {
     ok: true,
-    ...await readControlResource(projectId, accessToken, principal.workspaceId, resource, clean4(queryValue8(req.query?.id), 200), clean4(queryValue8(req.query?.parentId), 200), Number(queryValue8(req.query?.limit)) || 100)
+    ...await readControlResource(projectId, accessToken, principal.workspaceId, resource, text("id"), text("parentId"), Number(text("limit", 10)) || 100, text("cursor"))
   };
   if (action === "plan" && req.method === "POST") {
     const plan = await planControlChanges(projectId, accessToken, principal.workspaceId, body.operations);
@@ -3469,18 +5486,43 @@ async function handleOrinApi(req) {
 function queryValue9(value) {
   return Array.isArray(value) ? value[0] || "" : value || "";
 }
+var orinErrors = {
+  UNAUTHENTICATED: [401, 'The key is missing, wrong or revoked. Send it as "Authorization: Bearer orin_live_...".'],
+  FORBIDDEN: [403, "This key does not have the permission this request needs."],
+  RATE_LIMITED: [429, "Too many requests for this key. Wait the number of seconds in Retry-After, then try again."],
+  METHOD_NOT_ALLOWED: [405, "This address does not accept that method."],
+  RESOURCE_NOT_FOUND: [404, "Nothing was found with that name or id."],
+  CONTROL_CONFLICT: [409, "The record changed since it was read, or this requestId was already used for different changes."],
+  CONTACT_CONFLICT: [409, "The email and the phone belong to two different contacts."],
+  REQUEST_TOO_LARGE: [413, "The request body is too large."],
+  INVALID_REQUEST: [400, "A field is missing, misspelled or has a value that is not allowed."],
+  RESOURCE_READ_ONLY: [400, "This resource can be read but not changed through the API."],
+  PARENT_REQUIRED: [400, "This resource needs a parentId."],
+  SECRET_FIELD_FORBIDDEN: [400, "Secrets cannot be stored through this endpoint."]
+};
 async function handler11(req, res) {
   const action = queryValue9(req.query?.action);
   const provider = queryValue9(req.query?.provider);
   if (provider === "orin") {
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
+    const requestId = queryValue9(req.headers?.["x-vercel-id"]) || crypto.randomUUID();
+    res.setHeader("X-Request-Id", requestId);
     try {
-      return res.status(200).json(await handleOrinApi(req));
+      return res.status(200).json(await handleOrinApi(req, (name, value) => res.setHeader(name, value)));
     } catch (cause) {
-      const error = cause instanceof Error ? cause.message : "REQUEST_FAILED";
-      const status = error === "UNAUTHENTICATED" ? 401 : error === "FORBIDDEN" ? 403 : error === "RATE_LIMITED" ? 429 : error === "METHOD_NOT_ALLOWED" ? 405 : error === "RESOURCE_NOT_FOUND" ? 404 : error === "CONTROL_CONFLICT" ? 409 : error === "REQUEST_TOO_LARGE" ? 413 : ["INVALID_REQUEST", "RESOURCE_READ_ONLY", "PARENT_REQUIRED", "SECRET_FIELD_FORBIDDEN"].includes(error) ? 400 : error.startsWith("SERVER_") ? 503 : 500;
-      return res.status(status).json({ ok: false, error });
+      const known = cause instanceof Error && (cause.message in orinErrors || cause.message.startsWith("SERVER_") || cause.message === "AUTH_SERVICE_UNAVAILABLE");
+      const error = known ? cause.message : "REQUEST_FAILED";
+      const unavailable = error.startsWith("SERVER_") || error === "AUTH_SERVICE_UNAVAILABLE";
+      const [status, message] = orinErrors[error] || (unavailable ? [503, "ORIN could not reach its storage. Try again in a moment."] : [500, "Something went wrong on our side. Send us the requestId."]);
+      const rateLimit = cause.rateLimit;
+      if (rateLimit) {
+        res.setHeader("Retry-After", String(rateLimit.resetSeconds));
+        res.setHeader("X-RateLimit-Limit", String(rateLimit.limit));
+        res.setHeader("X-RateLimit-Remaining", "0");
+        res.setHeader("X-RateLimit-Reset", String(rateLimit.resetSeconds));
+      }
+      return res.status(status).json({ ok: false, error, message, requestId });
     }
   }
   if (provider === "commerce") {

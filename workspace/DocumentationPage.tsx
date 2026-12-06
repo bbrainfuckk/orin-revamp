@@ -104,6 +104,9 @@ const sections: DocSection[] = [
     mode: 'advanced',
     bullets: [
       'Create an owner-only API key in Settings. The raw key is shown once, revocable, scoped, rate-limited, and usage-metered.',
+      'Send a lead from a form, an ad or another system with one call: POST /api/orin/v1/contacts. ORIN matches by phone or email, so the same lead sent twice stays one contact.',
+      'Find a contact by phone, email or tag, or read only what changed since a given time. Every list reads to the end with a cursor.',
+      'Each key may make 600 requests a minute. Every reply shows how many are left, and an error says what went wrong and carries a request ID.',
       'Install the CLI and run orin setup once. A developer key can inspect every sanitized Workspace resource without navigating the UI.',
       'Use orin resources, orin get, and orin export to inspect state. Use orin plan before orin apply --yes for validated, atomic, audited changes.',
       'Use orin logs --follow for a sanitized live application-event feed. Customer message bodies, API keys, and raw provider errors are never included.',
@@ -125,7 +128,7 @@ const sections: DocSection[] = [
     bullets: [
       'HighLevel: use OAuth for multi-account/public installations; private tokens are appropriate only for controlled single-subaccount setups.',
       'Sync contacts, conversations, opportunities, appointments, and signed webhook outcomes through n8n or a verified webhook recipe.',
-      'QuickBooks Online requires Intuit OAuth, a company realm ID, renewable tokens, and verified webhooks—there is no safe paste-one-key shortcut.',
+      'QuickBooks Online requires Intuit OAuth, a company realm ID, renewable tokens, and verified webhooks. There is no safe paste-one-key shortcut.',
       'Sync customers, items, invoices, payments, and order references only after the ORIN Intuit app is approved and configured.',
     ],
     links: [

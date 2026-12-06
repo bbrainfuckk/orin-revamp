@@ -5,13 +5,14 @@ import {
   getDocument,
   integerValue,
   jsonToFirestoreValue,
-  listDocuments,
+  queryDocuments,
   stableId,
   stringValue,
   timestampValue,
   type FirestoreDocument,
   type FirestoreValue,
 } from './server-data.js';
+import { contactStages, normalizeEmail, normalizePhone } from './contacts.js';
 
 type ControlAction = 'upsert' | 'update' | 'delete';
 export type ControlOperation = {
@@ -121,6 +122,8 @@ export const controlPlaneManifest = {
   },
   resources: Object.entries(resources).map(([name, definition]) => ({ name, ...definition })),
   externalActions: [
+    { name: 'contacts.find', endpoint: '/api/orin/v1/contacts', method: 'GET' },
+    { name: 'contacts.upsert', endpoint: '/api/orin/v1/contacts', method: 'POST' },
     { name: 'inbox.reply', endpoint: '/api/widget/message', method: 'POST', mode: 'team_reply' },
     { name: 'inbox.crm.update', endpoint: '/api/widget/message', method: 'POST', mode: 'crm_update' },
     { name: 'inbox.ai.resume', endpoint: '/api/widget/message', method: 'POST', mode: 'resume_ai' },
@@ -147,6 +150,7 @@ export async function readControlResource(
   id = '',
   parentId = '',
   requestedLimit = 100,
+  cursor = '',
 ) {
   safeId(workspaceId);
   const definition = resources[resource];
@@ -155,8 +159,17 @@ export async function readControlResource(
   const path = resourcePath(workspaceId, resource, id, parentId);
   if (resource === 'workspace' || id) return { resource, item: documentJson(await getDocument(projectId, accessToken, path)) };
   const limit = Math.min(200, Math.max(1, Number(requestedLimit) || 100));
-  const documents = await listDocuments(projectId, accessToken, path, limit);
-  return { resource, items: documents.map(documentJson), count: documents.length, limit };
+  const segments = path.split('/');
+  const collectionId = segments.pop() as string;
+  // Pages come in id order. The cursor is the last id of the page before, so any list can be read to the end.
+  const documents = await queryDocuments(projectId, accessToken, segments.join('/'), {
+    from: [{ collectionId }],
+    orderBy: [{ field: { fieldPath: '__name__' }, direction: 'ASCENDING' }],
+    ...(cursor ? { startAt: { values: [{ referenceValue: documentName(projectId, `${path}/${safeId(cursor)}`) }], before: false } } : {}),
+    limit: limit + 1,
+  });
+  const page = documents.slice(0, limit);
+  return { resource, items: page.map(documentJson), count: page.length, limit, nextCursor: documents.length > limit ? page[page.length - 1].name?.split('/').pop() || '' : '' };
 }
 
 function timestampOrEmpty(value: unknown) {
@@ -221,10 +234,21 @@ function validateAutomation(data: Record<string, unknown>, exists: boolean) {
 }
 
 function validateContact(data: Record<string, unknown>, exists: boolean) {
-  assertAllowedKeys(data, ['name', 'handle', 'profilePhotoUrl', 'locale', 'timezone', 'sourceProvider', 'channels', 'tags', 'customFields']);
+  assertAllowedKeys(data, ['name', 'email', 'phone', 'stage', 'handle', 'profilePhotoUrl', 'locale', 'timezone', 'sourceProvider', 'channels', 'tags', 'customFields']);
   assertNoSecrets(data);
   const result: Record<string, unknown> = {};
-  if ('name' in data || !exists) result.name = cleanText(data.name, 160, true);
+  if ('name' in data || !exists) {
+    result.name = cleanText(data.name, 160, true);
+    // Kept apart from the name a channel reports, so the next inbound message cannot overwrite it.
+    result.customName = result.name;
+  }
+  if ('email' in data) result.email = normalizeEmail(data.email);
+  if ('phone' in data) result.phone = normalizePhone(data.phone);
+  if ('stage' in data) {
+    const stage = cleanText(data.stage, 20, true);
+    if (!(contactStages as readonly string[]).includes(stage)) throw new Error('INVALID_REQUEST');
+    result.stage = stage;
+  }
   for (const key of ['handle', 'profilePhotoUrl', 'locale', 'timezone', 'sourceProvider'] as const) if (key in data) result[key] = cleanText(data[key], key === 'profilePhotoUrl' ? 2_000 : 200);
   if ('channels' in data) result.channels = stringList(data.channels, 30, 100);
   if ('tags' in data) result.tags = stringList(data.tags, 100, 80);

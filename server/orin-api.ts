@@ -22,7 +22,10 @@ import {
 } from './server-data.js';
 import { loadAnalyticsSummary } from './analytics-summary.js';
 import { applyControlChanges, controlPlaneManifest, planControlChanges, readControlResource } from './control-plane.js';
-import { authorizeOrinApiKey, hashOrinApiKey, type OrinApiPrincipal } from './orin-api-auth.js';
+import { waitUntil } from '@vercel/functions';
+import { authorizeOrinApiKey, hashOrinApiKey, orinApiKeyFrom, type OrinApiPrincipal } from './orin-api-auth.js';
+import { deleteContact, listContacts, upsertContact } from './contacts.js';
+import { deliverAutomationEvent } from './n8n-delivery.js';
 
 export { authorizeOrinApiKey, type OrinApiPrincipal } from './orin-api-auth.js';
 
@@ -206,10 +209,19 @@ async function logs(projectId: string, accessToken: string, workspaceId: string,
   }));
 }
 
-export async function handleOrinApi(req: OrinRequest) {
+export async function handleOrinApi(req: OrinRequest, setHeader: (name: string, value: string) => void = () => undefined) {
   const action = clean(queryValue(req.query?.action), 40) || 'status';
   const body = bodyOf(req);
   const workspaceId = clean(body.workspaceId || queryValue(req.query?.workspaceId), 200);
+  if (action === 'contacts' && (req.method === 'POST' || req.method === 'DELETE') && !orinApiKeyFrom(req).startsWith('orin_live_')) {
+    // The CRM screens save through here with the team member's own sign-in. Only an owner or admin may delete.
+    if (!/^[A-Za-z0-9_-]{8,200}$/.test(workspaceId)) throw new Error('INVALID_REQUEST');
+    const account = await verifyFirebaseAccount(req);
+    const { projectId, accessToken } = await googleAccessToken();
+    await requireWorkspaceRole(projectId, accessToken, workspaceId, account.localId, req.method === 'DELETE' ? ['owner', 'admin'] : undefined);
+    if (req.method === 'DELETE') return { ok: true, ...(await deleteContact(projectId, accessToken, workspaceId, account.localId, clean(body.id || queryValue(req.query?.id), 200))) };
+    return { ok: true, ...(await upsertContact(projectId, accessToken, workspaceId, account.localId, body)) };
+  }
   if (action === 'keys') {
     if (!/^[A-Za-z0-9_-]{8,200}$/.test(workspaceId)) throw new Error('INVALID_REQUEST');
     if (req.method === 'GET') return { ok: true, keys: await listKeys(req, workspaceId) };
@@ -226,17 +238,36 @@ export async function handleOrinApi(req: OrinRequest) {
     usageMeters: 'analytics:read', events: 'analytics:read', apiKeys: 'workspace:write', workspace: 'workspace:read',
   };
   const requiredScope = action === 'resource' ? resourceScope[resource] || 'workspace:read'
-    : action === 'plan' || action === 'apply' ? 'workspace:write'
-      : action === 'inbox' ? 'inbox:read'
-        : action === 'analytics' || action === 'logs' ? 'analytics:read'
-          : action === 'campaigns' ? 'publishing:read'
-            : 'workspace:read';
+    : action === 'contacts' ? (req.method === 'GET' ? 'contacts:read' : 'contacts:write')
+      : action === 'plan' || action === 'apply' ? 'workspace:write'
+        : action === 'inbox' ? 'inbox:read'
+          : action === 'analytics' || action === 'logs' ? 'analytics:read'
+            : action === 'campaigns' ? 'publishing:read'
+              : 'workspace:read';
   const principal = await authorizeOrinApiKey(req, requiredScope);
+  setHeader('X-RateLimit-Limit', String(principal.rateLimit.limit));
+  setHeader('X-RateLimit-Remaining', String(principal.rateLimit.remaining));
+  setHeader('X-RateLimit-Reset', String(principal.rateLimit.resetSeconds));
   const { projectId, accessToken } = await googleAccessToken();
+  const text = (name: string, maximum = 200) => clean(queryValue(req.query?.[name]), maximum);
+  if (action === 'contacts' && req.method === 'GET') return {
+    ok: true,
+    ...(await listContacts(projectId, accessToken, principal.workspaceId, { id: text('id'), email: text('email'), phone: text('phone', 40), tag: text('tag', 80), updatedSince: text('updatedSince', 40), limit: Number(text('limit', 10)) || 50, cursor: text('cursor', 260) })),
+  };
+  if (action === 'contacts' && req.method === 'POST') {
+    const result = await upsertContact(projectId, accessToken, principal.workspaceId, `api_${principal.keyId}`, body);
+    // A lead sent in by another system starts the same automations as a lead captured in chat.
+    if (result.created) waitUntil(deliverAutomationEvent(projectId, accessToken, {
+      id: `lead_api_${result.contact.id}`, type: 'lead.captured', workspaceId: principal.workspaceId, channel: 'API',
+      contactId: result.contact.id, contactName: result.contact.name, occurredAt: new Date().toISOString(),
+    }).catch(() => undefined));
+    return { ok: true, ...result };
+  }
+  if (action === 'contacts' && req.method === 'DELETE') return { ok: true, ...(await deleteContact(projectId, accessToken, principal.workspaceId, `api_${principal.keyId}`, clean(body.id, 200) || text('id'))) };
   if (action === 'schema' && req.method === 'GET') return { ok: true, controlPlane: controlPlaneManifest };
   if (action === 'resource' && req.method === 'GET') return {
     ok: true,
-    ...(await readControlResource(projectId, accessToken, principal.workspaceId, resource, clean(queryValue(req.query?.id), 200), clean(queryValue(req.query?.parentId), 200), Number(queryValue(req.query?.limit)) || 100)),
+    ...(await readControlResource(projectId, accessToken, principal.workspaceId, resource, text('id'), text('parentId'), Number(text('limit', 10)) || 100, text('cursor'))),
   };
   if (action === 'plan' && req.method === 'POST') {
     const plan = await planControlChanges(projectId, accessToken, principal.workspaceId, body.operations);

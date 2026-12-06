@@ -2,24 +2,52 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ORIN AI Workspace API",
-    "version": "2026-07-19",
-    "description": "Authenticated workspace operations for ORIN AI. Provider credentials and private routing identifiers are never returned."
+    "version": "2026-12-07",
+    "description": "Authenticated workspace operations for ORIN AI. Provider credentials and private routing identifiers are never returned. Each API key may make 600 requests a minute; every reply from /api/orin/v1 carries X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset and X-Request-Id."
   },
-  "servers": [{ "url": "https://orin.idra-ai.com" }],
-  "security": [{ "orinApiKey": [] }],
+  "servers": [
+    {
+      "url": "https://orin.idra-ai.com"
+    }
+  ],
+  "security": [
+    {
+      "orinApiKey": []
+    }
+  ],
   "paths": {
     "/api/orin/v1/status": {
       "get": {
         "operationId": "getOrinWorkspaceStatus",
         "summary": "Read the API key's workspace, agents, and connected providers",
-        "responses": { "200": { "description": "Workspace status" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "responses": {
+          "200": {
+            "description": "Workspace status"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/api/orin/v1/inbox": {
       "get": {
         "operationId": "listOrinInbox",
         "summary": "List recent customer conversations",
-        "responses": { "200": { "description": "Recent inbox conversations" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "responses": {
+          "200": {
+            "description": "Recent inbox conversations"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/api/orin/v1/analytics": {
@@ -27,17 +55,52 @@
         "operationId": "getOrinAnalytics",
         "summary": "Read advanced workspace analytics",
         "parameters": [
-          { "name": "days", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 366, "default": 30 } },
-          { "name": "timezoneOffset", "in": "query", "schema": { "type": "integer" } }
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 366,
+              "default": 30
+            }
+          },
+          {
+            "name": "timezoneOffset",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
         ],
-        "responses": { "200": { "description": "Current and prior operational analytics" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "responses": {
+          "200": {
+            "description": "Current and prior operational analytics"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/api/orin/v1/campaigns": {
       "get": {
         "operationId": "listOrinCampaigns",
         "summary": "List recent and scheduled publishing campaigns",
-        "responses": { "200": { "description": "Publishing campaigns" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "responses": {
+          "200": {
+            "description": "Publishing campaigns"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/api/orin/v1/logs": {
@@ -46,16 +109,249 @@
         "summary": "List sanitized workspace operations events",
         "description": "Returns provider, model, token, cost-estimate, latency, delivery, handoff, and CRM metadata without message bodies, credentials, or raw provider errors.",
         "parameters": [
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 } }
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          }
         ],
-        "responses": { "200": { "description": "Sanitized application events" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "responses": {
+          "200": {
+            "description": "Sanitized application events"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/api/orin/v1/schema": {
       "get": {
         "operationId": "describeOrinControlPlane",
         "summary": "Describe ORIN workspace resources, writable boundaries, and external actions",
-        "responses": { "200": { "description": "Control-plane manifest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "responses": {
+          "200": {
+            "description": "Control-plane manifest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/orin/v1/contacts": {
+      "get": {
+        "operationId": "listOrinContacts",
+        "summary": "List contacts, or find one by id, email, phone or tag",
+        "description": "Needs the contacts:read permission. Use at most one of id, email, phone, tag and updatedSince. To read every contact, repeat the call with cursor set to the nextCursor of the reply before, until nextCursor is empty.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "description": "Return this one contact.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "description": "Return the contact with this email.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phone",
+            "in": "query",
+            "description": "Return the contact with this phone, typed any common way.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "Return contacts that carry this tag.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updatedSince",
+            "in": "query",
+            "description": "Return contacts changed at or after this time, oldest first. Use it to keep another system in step.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Contacts per page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The nextCursor from the page before.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of contacts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "contacts": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Contact"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "description": "Empty when there are no more pages."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "post": {
+        "operationId": "upsertOrinContact",
+        "summary": "Create a contact, or update the one that already has this id, email or phone",
+        "description": "Needs the contacts:write permission. Sending the same lead twice never makes a duplicate. A contact created here starts the workspace automations that run on \"Lead captured\".",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved contact",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "created": {
+                      "type": "boolean",
+                      "description": "True when a new contact was made."
+                    },
+                    "contact": {
+                      "$ref": "#/components/schemas/Contact"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteOrinContact",
+        "summary": "Delete one contact",
+        "description": "Needs the contacts:write permission. The conversations of that contact stay in the inbox.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "description": "The contact to delete.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The id that was deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
       }
     },
     "/api/orin/v1/resource": {
@@ -63,44 +359,184 @@
         "operationId": "getOrinResource",
         "summary": "Read a sanitized workspace resource or one resource item",
         "parameters": [
-          { "name": "resource", "in": "query", "required": true, "schema": { "type": "string" } },
-          { "name": "id", "in": "query", "schema": { "type": "string" } },
-          { "name": "parentId", "in": "query", "description": "Conversation ID for messages/notes or agent ID for knowledgeSources.", "schema": { "type": "string" } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 100 } }
+          {
+            "name": "resource",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "parentId",
+            "in": "query",
+            "description": "Conversation ID for messages/notes or agent ID for knowledgeSources.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The nextCursor from the page before.",
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
-        "responses": { "200": { "description": "Sanitized resource result" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "responses": {
+          "200": {
+            "description": "Sanitized resource result"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "description": "Lists come in id order. To read a whole list, repeat the call with cursor set to the nextCursor of the reply before, until nextCursor is empty."
       }
     },
     "/api/orin/v1/plan": {
       "post": {
         "operationId": "planOrinChanges",
         "summary": "Validate and preview an atomic workspace change set",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ControlChangeSet" } } } },
-        "responses": { "200": { "description": "Validated plan with create, update, and delete counts" }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ControlChangeSet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Validated plan with create, update, and delete counts"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/api/orin/v1/apply": {
       "post": {
         "operationId": "applyOrinChanges",
         "summary": "Atomically apply an idempotent workspace change set and write audit events",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ControlChangeSet", "required": ["requestId", "operations"] } } } },
-        "responses": { "200": { "description": "Applied or duplicate-safe change result" }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "description": "Resource changed after planning" } }
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ControlChangeSet",
+                "required": [
+                  "requestId",
+                  "operations"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Applied or duplicate-safe change result"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "Resource changed after planning"
+          }
+        }
       }
     },
     "/api/analytics/summary": {
       "get": {
-        "security": [{ "firebaseBearer": [] }],
+        "security": [
+          {
+            "firebaseBearer": []
+          }
+        ],
         "operationId": "getWorkspaceAnalytics",
         "summary": "Read workspace analytics",
         "parameters": [
-          { "$ref": "#/components/parameters/workspaceIdQuery" },
-          { "name": "days", "in": "query", "required": true, "schema": { "type": "integer", "enum": [7, 30, 90] } },
-          { "name": "timezoneOffsetMinutes", "in": "query", "schema": { "type": "integer" } }
+          {
+            "$ref": "#/components/parameters/workspaceIdQuery"
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                30,
+                90
+              ]
+            }
+          },
+          {
+            "name": "timezoneOffsetMinutes",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
         ],
         "responses": {
-          "200": { "description": "Current and prior period analytics with data-availability flags", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" }
+          "200": {
+            "description": "Current and prior period analytics with data-availability flags",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
         }
       }
     },
@@ -108,178 +544,917 @@
       "post": {
         "operationId": "publishSocialCampaign",
         "summary": "Publish or schedule a social campaign",
-        "security": [{ "orinApiKey": [] }, { "firebaseBearer": [] }],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SocialPublishRequest" } } } },
+        "security": [
+          {
+            "orinApiKey": []
+          },
+          {
+            "firebaseBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialPublishRequest"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": { "description": "Idempotent campaign result", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SocialResult" } } } },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" }
+          "200": {
+            "description": "Idempotent campaign result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
         }
       }
     },
     "/api/social/cancel": {
       "post": {
-        "security": [{ "orinApiKey": [] }, { "firebaseBearer": [] }],
+        "security": [
+          {
+            "orinApiKey": []
+          },
+          {
+            "firebaseBearer": []
+          }
+        ],
         "operationId": "cancelSocialCampaign",
         "summary": "Cancel a pending social campaign",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PostActionRequest" } } } },
-        "responses": { "200": { "description": "Campaign cancelled" }, "400": { "$ref": "#/components/responses/BadRequest" } }
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostActionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Campaign cancelled"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
       }
     },
     "/api/social/retry": {
       "post": {
-        "security": [{ "orinApiKey": [] }, { "firebaseBearer": [] }],
+        "security": [
+          {
+            "orinApiKey": []
+          },
+          {
+            "firebaseBearer": []
+          }
+        ],
         "operationId": "retrySocialCampaign",
         "summary": "Retry failed social deliveries",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PostActionRequest" } } } },
-        "responses": { "200": { "description": "Retry outcome" }, "400": { "$ref": "#/components/responses/BadRequest" } }
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostActionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Retry outcome"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
       }
     },
     "/api/widget/message": {
       "post": {
-        "security": [{ "orinApiKey": [] }, { "firebaseBearer": [] }],
+        "security": [
+          {
+            "orinApiKey": []
+          },
+          {
+            "firebaseBearer": []
+          }
+        ],
         "operationId": "manageConversation",
         "summary": "Reply, resume AI, mark read, or update CRM state",
         "description": "Authenticated workspace modes accept a scoped ORIN developer key or Firebase bearer token. Public widget message mode uses a signed widget session instead.",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["mode"], "properties": { "mode": { "type": "string", "enum": ["team_reply", "mark_read", "resume_ai", "crm_update", "team_access"] }, "workspaceId": { "type": "string" }, "conversationId": { "type": "string" }, "requestId": { "type": "string" }, "message": { "type": "string", "maxLength": 1000 }, "action": { "type": "string" } }, "additionalProperties": true } } } },
-        "responses": { "200": { "description": "Operation result" }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "team_reply",
+                      "mark_read",
+                      "resume_ai",
+                      "crm_update",
+                      "team_access"
+                    ]
+                  },
+                  "workspaceId": {
+                    "type": "string"
+                  },
+                  "conversationId": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "action": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation result"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/api/agents/ai": {
       "post": {
-        "security": [{ "orinApiKey": [] }, { "firebaseBearer": [] }],
+        "security": [
+          {
+            "orinApiKey": []
+          },
+          {
+            "firebaseBearer": []
+          }
+        ],
         "operationId": "manageOrinAgentServices",
         "summary": "Test agents and manage knowledge or write-only AI-provider credentials",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } },
-        "responses": { "200": { "description": "Agent service result" }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Agent service result"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/api/commerce/{action}": {
       "post": {
-        "security": [{ "orinApiKey": [] }, { "firebaseBearer": [] }],
+        "security": [
+          {
+            "orinApiKey": []
+          },
+          {
+            "firebaseBearer": []
+          }
+        ],
         "operationId": "manageOrinCommerce",
         "summary": "Manage catalog items, PayMongo connection state, and approved payment operations",
-        "parameters": [{ "name": "action", "in": "path", "required": true, "schema": { "type": "string", "enum": ["connect", "disconnect", "item_upsert", "item_delete", "mark_paid"] } }],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } },
-        "responses": { "200": { "description": "Commerce operation result" }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "parameters": [
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "connect",
+                "disconnect",
+                "item_upsert",
+                "item_delete",
+                "mark_paid"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Commerce operation result"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/api/communications/{action}": {
       "post": {
-        "security": [{ "orinApiKey": [] }, { "firebaseBearer": [] }],
+        "security": [
+          {
+            "orinApiKey": []
+          },
+          {
+            "firebaseBearer": []
+          }
+        ],
         "operationId": "manageOrinCommunications",
         "summary": "Manage write-only SMS/voice credentials or send an approved SMS",
-        "parameters": [{ "name": "action", "in": "path", "required": true, "schema": { "type": "string", "enum": ["connect", "disconnect", "send_sms"] } }],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } },
-        "responses": { "200": { "description": "Communications operation result" }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "parameters": [
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "connect",
+                "disconnect",
+                "send_sms"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Communications operation result"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/api/integrations/capabilities": {
       "get": {
-        "security": [{ "firebaseBearer": [] }],
+        "security": [
+          {
+            "firebaseBearer": []
+          }
+        ],
         "operationId": "getIntegrationCapabilities",
         "summary": "Read non-secret provider readiness",
-        "parameters": [{ "$ref": "#/components/parameters/workspaceIdQuery" }],
-        "responses": { "200": { "description": "Provider readiness flags" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/workspaceIdQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Provider readiness flags"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
       }
     },
     "/api/integrations/vault/health": {
       "get": {
-        "security": [{ "firebaseBearer": [] }],
+        "security": [
+          {
+            "firebaseBearer": []
+          }
+        ],
         "operationId": "getConnectorVaultHealth",
         "summary": "Verify encrypted connector storage readiness",
-        "parameters": [{ "$ref": "#/components/parameters/workspaceIdQuery" }],
-        "responses": { "200": { "description": "Readiness only; no secrets" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/workspaceIdQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Readiness only; no secrets"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
       }
     },
     "/api/integrations/n8n/connect": {
       "post": {
-        "security": [{ "firebaseBearer": [] }],
+        "security": [
+          {
+            "firebaseBearer": []
+          }
+        ],
         "operationId": "connectN8nCloud",
         "summary": "Verify and connect an n8n Cloud production webhook",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["workspaceId", "webhookUrl", "displayName", "desiredChannels"], "properties": { "workspaceId": { "type": "string" }, "webhookUrl": { "type": "string", "format": "uri", "pattern": "^https://[^/]+\\.n8n\\.cloud/webhook/" }, "displayName": { "type": "string" }, "desiredChannels": { "type": "array", "minItems": 1, "items": { "type": "string" } } } } } } },
-        "responses": { "200": { "description": "Verified connection metadata without secrets" }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "workspaceId",
+                  "webhookUrl",
+                  "displayName",
+                  "desiredChannels"
+                ],
+                "properties": {
+                  "workspaceId": {
+                    "type": "string"
+                  },
+                  "webhookUrl": {
+                    "type": "string",
+                    "format": "uri",
+                    "pattern": "^https://[^/]+\\.n8n\\.cloud/webhook/"
+                  },
+                  "displayName": {
+                    "type": "string"
+                  },
+                  "desiredChannels": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified connection metadata without secrets"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
       },
       "delete": {
-        "security": [{ "firebaseBearer": [] }],
+        "security": [
+          {
+            "firebaseBearer": []
+          }
+        ],
         "operationId": "disconnectN8nCloud",
         "summary": "Disconnect n8n Cloud",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["workspaceId"], "properties": { "workspaceId": { "type": "string" } } } } } },
-        "responses": { "200": { "description": "Connection and encrypted vault entry removed" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "workspaceId"
+                ],
+                "properties": {
+                  "workspaceId": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Connection and encrypted vault entry removed"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     }
   },
   "components": {
     "securitySchemes": {
-      "orinApiKey": { "type": "http", "scheme": "bearer", "bearerFormat": "ORIN API key" },
-      "firebaseBearer": { "type": "http", "scheme": "bearer", "bearerFormat": "Firebase ID token" }
+      "orinApiKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "ORIN API key"
+      },
+      "firebaseBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "Firebase ID token"
+      }
     },
     "parameters": {
-      "workspaceIdQuery": { "name": "workspaceId", "in": "query", "required": true, "schema": { "type": "string", "minLength": 1 } }
+      "workspaceIdQuery": {
+        "name": "workspaceId",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
     },
     "schemas": {
       "ControlOperation": {
         "type": "object",
-        "required": ["resource", "action"],
+        "required": [
+          "resource",
+          "action"
+        ],
         "properties": {
-          "resource": { "type": "string", "enum": ["workspace", "agents", "contacts", "automations", "tasks", "catalogItems"] },
-          "action": { "type": "string", "enum": ["upsert", "update", "delete"] },
-          "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,200}$" },
-          "data": { "type": "object", "additionalProperties": true }
+          "resource": {
+            "type": "string",
+            "enum": [
+              "workspace",
+              "agents",
+              "contacts",
+              "automations",
+              "tasks",
+              "catalogItems"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "upsert",
+              "update",
+              "delete"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,200}$"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          }
         },
         "additionalProperties": false
       },
       "ControlChangeSet": {
         "type": "object",
-        "required": ["operations"],
+        "required": [
+          "operations"
+        ],
         "properties": {
-          "requestId": { "type": "string", "minLength": 12, "maxLength": 128 },
-          "operations": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "$ref": "#/components/schemas/ControlOperation" } }
+          "requestId": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128
+          },
+          "operations": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/ControlOperation"
+            }
+          }
         },
         "additionalProperties": false
       },
       "SocialTarget": {
         "type": "object",
-        "required": ["provider"],
+        "required": [
+          "provider"
+        ],
         "properties": {
-          "provider": { "type": "string", "enum": ["facebook", "instagram", "tiktok", "youtube", "linkedin", "threads", "pinterest", "x", "google_business", "reddit", "bluesky", "mastodon", "telegram"] },
-          "variant": { "type": "string" }
+          "provider": {
+            "type": "string",
+            "enum": [
+              "facebook",
+              "instagram",
+              "tiktok",
+              "youtube",
+              "linkedin",
+              "threads",
+              "pinterest",
+              "x",
+              "google_business",
+              "reddit",
+              "bluesky",
+              "mastodon",
+              "telegram"
+            ]
+          },
+          "variant": {
+            "type": "string"
+          }
         }
       },
       "SocialPublishRequest": {
         "type": "object",
-        "required": ["requestId", "targets"],
+        "required": [
+          "requestId",
+          "targets"
+        ],
         "properties": {
-          "workspaceId": { "type": "string" },
-          "requestId": { "type": "string", "minLength": 8 },
-          "text": { "type": "string", "maxLength": 10000 },
-          "mediaUrl": { "type": "string", "format": "uri" },
-          "scheduledAt": { "type": "string", "format": "date-time" },
-          "recurrence": { "type": "string", "enum": ["none", "daily", "weekdays", "weekly", "monthly"], "default": "none" },
-          "maxRuns": { "type": "integer", "minimum": 1, "maximum": 365, "default": 1 },
-          "targets": { "type": "array", "minItems": 1, "items": { "$ref": "#/components/schemas/SocialTarget" } }
+          "workspaceId": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "mediaUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recurrence": {
+            "type": "string",
+            "enum": [
+              "none",
+              "daily",
+              "weekdays",
+              "weekly",
+              "monthly"
+            ],
+            "default": "none"
+          },
+          "maxRuns": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "default": 1
+          },
+          "targets": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/SocialTarget"
+            }
+          }
         }
       },
       "PostActionRequest": {
         "type": "object",
-        "required": ["workspaceId", "postId"],
-        "properties": { "workspaceId": { "type": "string" }, "postId": { "type": "string" } }
+        "required": [
+          "workspaceId",
+          "postId"
+        ],
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "postId": {
+            "type": "string"
+          }
+        }
       },
       "SocialResult": {
         "type": "object",
         "properties": {
-          "ok": { "type": "boolean" },
-          "postId": { "type": "string" },
-          "status": { "type": "string" },
-          "deliveries": { "type": "array", "items": { "type": "object", "properties": { "provider": { "type": "string" }, "status": { "type": "string" } } } }
+          "ok": {
+            "type": "boolean"
+          },
+          "postId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Contact": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Contact ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name set in ORIN or through the API. Falls back to the name the channel reports."
+          },
+          "email": {
+            "type": "string",
+            "description": "Lowercase email, or empty."
+          },
+          "phone": {
+            "type": "string",
+            "description": "Phone in one stored form. A Philippine mobile is stored as +639XXXXXXXXX."
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "new",
+              "engaged",
+              "qualified",
+              "won",
+              "lost"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Channels this person has written on."
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            }
+          },
+          "source": {
+            "type": "string",
+            "description": "Where the contact first came from, for example api, manual or a channel."
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "description": "Last inbound message time, or empty."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ContactInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Give an id, an email or a phone to update the contact that already has it. Give none of them a match and a new contact is created. A new contact needs a name, an email or a phone.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Update this contact. Returns 404 when it does not exist."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name.",
+            "maxLength": 160
+          },
+          "email": {
+            "type": "string",
+            "description": "Email address.",
+            "format": "email"
+          },
+          "phone": {
+            "type": "string",
+            "description": "Phone number, 7 to 15 digits, typed any common way."
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "new",
+              "engaged",
+              "qualified",
+              "won",
+              "lost"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "description": "Replace the whole tag list."
+          },
+          "addTags": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "description": "Add tags and keep the rest."
+          },
+          "removeTags": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "description": "Remove tags and keep the rest."
+          },
+          "customFields": {
+            "type": "object",
+            "maxProperties": 50,
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "description": "Merged key by key. Keys start with a letter or underscore, then letters, digits or underscores."
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "ok",
+          "error"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": false
+          },
+          "error": {
+            "type": "string",
+            "description": "A stable code, for example UNAUTHENTICATED, FORBIDDEN, RATE_LIMITED, INVALID_REQUEST, RESOURCE_NOT_FOUND, CONTACT_CONFLICT."
+          },
+          "message": {
+            "type": "string",
+            "description": "What went wrong, in plain words. Returned by /api/orin/v1."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Quote this when asking for help. Also sent as the X-Request-Id header. Returned by /api/orin/v1."
+          }
         }
       }
     },
     "responses": {
-      "BadRequest": { "description": "Invalid or unavailable operation" },
-      "Unauthorized": { "description": "Missing or invalid Firebase identity" },
-      "Forbidden": { "description": "Workspace membership or role does not allow the operation" }
+      "BadRequest": {
+        "description": "Invalid or unavailable operation"
+      },
+      "Unauthorized": {
+        "description": "Missing or invalid Firebase identity"
+      },
+      "Forbidden": {
+        "description": "Workspace membership or role does not allow the operation"
+      },
+      "NotFound": {
+        "description": "Nothing was found with that name or id",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "The record changed, or the email and the phone belong to two different contacts",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "More than 600 requests in one minute for this key",
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds to wait before trying again.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "X-RateLimit-Limit": {
+            "description": "Requests allowed per minute.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "X-RateLimit-Remaining": {
+            "description": "Requests left in this minute.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "X-RateLimit-Reset": {
+            "description": "Seconds until the count starts again.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
     }
   }
 }

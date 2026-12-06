@@ -338,11 +338,11 @@ var require_wait_until = __commonJS({
     var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
     var wait_until_exports = {};
     __export(wait_until_exports, {
-      waitUntil: () => waitUntil4
+      waitUntil: () => waitUntil5
     });
     module.exports = __toCommonJS(wait_until_exports);
     var import_get_context = require_get_context();
-    var waitUntil4 = (promise) => {
+    var waitUntil5 = (promise) => {
       if (promise === null || typeof promise !== "object" || typeof promise.then !== "function") {
         throw new TypeError(
           `waitUntil can only be called with a Promise, got ${typeof promise}`
@@ -3500,6 +3500,9 @@ async function handler3(req, res) {
     return res.status(500).json({ ok: false, error: "Shopify webhook could not be completed" });
   }
 }
+
+// server/orin-api-auth.ts
+var import_functions3 = __toESM(require_functions(), 1);
 
 // server/commerce.ts
 var encoder7 = new TextEncoder();
