@@ -1,3 +1,4 @@
+import { waitUntil } from '@vercel/functions';
 import {
   commitWrites,
   decryptJson,
@@ -342,7 +343,10 @@ async function compatibleGeneration(credential: AiCredential, modelId: string, s
     signal: AbortSignal.timeout(18_000),
   });
   const payload = await response.json().catch(() => ({})) as { choices?: Array<{ message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number } };
-  if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? 'AI_CREDENTIAL_REJECTED' : response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_PROVIDER_UNAVAILABLE');
+  if (!response.ok) {
+    console.warn('AI provider rejected the request', { provider: credential.provider, model: directModel, status: response.status });
+    throw new Error(response.status === 401 || response.status === 403 ? 'AI_CREDENTIAL_REJECTED' : response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_PROVIDER_UNAVAILABLE');
+  }
   const text = clean(payload.choices?.[0]?.message?.content, 4_000);
   const inputTokens = Number(payload.usage?.prompt_tokens || estimatedTokens(system + proof + message));
   const outputTokens = Number(payload.usage?.completion_tokens || estimatedTokens(text));
@@ -459,14 +463,16 @@ export async function generateRoutedAgentReply(input: {
   const credentialPromise = mode === 'byok'
     ? readAiCredential(input.projectId, input.accessToken, input.workspaceId, provider)
     : Promise.resolve(null);
-  const needsAutomaticModel = mode === 'byok'
+  const gatewayReady = Boolean(gatewayAuthorization());
+  const needsAutomaticModel = gatewayReady && (mode === 'byok'
     ? configBoolean(input.config, 'aiAllowManagedFallback', true)
-    : mode === 'orin_auto' || !preferredModel;
+    : mode === 'orin_auto' || !preferredModel);
   const automaticPromise = needsAutomaticModel
     ? selectAutomaticModel(mode === 'byok' && selectedProvider === 'openrouter' ? '' : selectedProvider).catch(() => null)
     : Promise.resolve(null);
-  const [qorx, credential, automatic] = await Promise.all([qorxPromise, credentialPromise, automaticPromise]);
-  await enforceDailyBudget(input.projectId, input.accessToken, input.workspaceId, input.agentId, dailyLimit, estimatedTokens(input.system + qorxPromptBlock(qorx) + input.message));
+  // The budget check runs beside Qorx, so it counts the whole Qorx context budget up front.
+  const budgetPromise = enforceDailyBudget(input.projectId, input.accessToken, input.workspaceId, input.agentId, dailyLimit, estimatedTokens(input.system + input.message) + configNumber(input.config, 'qorxContextBudget', 420, 128, 1_200));
+  const [qorx, credential, automatic] = await Promise.all([qorxPromise, credentialPromise, automaticPromise, budgetPromise]);
 
   const attempts: Array<() => Promise<RoutedGeneration>> = [];
   if (mode === 'byok') {
@@ -480,13 +486,13 @@ export async function generateRoutedAgentReply(input: {
       if (automatic) attempts.push(() => gatewayGeneration(automatic.id, input.system, input.history, input.message, temperature, maxTokens, qorx));
     }
   } else {
-    const primary = preferredModel || automatic?.id || '';
+    const primary = gatewayReady ? preferredModel || automatic?.id || '' : '';
     if (primary) attempts.push(() => gatewayGeneration(primary, input.system, input.history, input.message, temperature, maxTokens, qorx));
-    fallbackModels.forEach((model) => attempts.push(() => gatewayGeneration(model, input.system, input.history, input.message, temperature, maxTokens, qorx)));
+    if (gatewayReady) fallbackModels.forEach((model) => attempts.push(() => gatewayGeneration(model, input.system, input.history, input.message, temperature, maxTokens, qorx)));
   }
 
   const legacyKey = clean(process.env.CEREBRAS_API_KEY, 8_000);
-  const legacyModel = clean(process.env.CEREBRAS_MODEL, 220);
+  const legacyModel = clean(process.env.CEREBRAS_MODEL, 220) || 'gpt-oss-120b';
   if (legacyKey && legacyModel && !(mode === 'byok' && provider === 'cerebras')) {
     attempts.push(() => compatibleGeneration({ provider: 'cerebras', apiKey: legacyKey }, legacyModel, input.system, input.history, input.message, temperature, maxTokens, qorx));
   }
@@ -496,7 +502,7 @@ export async function generateRoutedAgentReply(input: {
       const generation = await attempt();
       const parsed = parseStructuredReply(generation.text);
       if (!parsed) continue;
-      await recordUsage(input.projectId, input.accessToken, input.workspaceId, input.agentId, generation, mode, qorx, input.feature, input.conversationId).catch(() => undefined);
+      waitUntil(recordUsage(input.projectId, input.accessToken, input.workspaceId, input.agentId, generation, mode, qorx, input.feature, input.conversationId).catch(() => undefined));
       return { ...parsed, route: { mode, provider: generation.provider, model: generation.model, inputTokens: generation.inputTokens, outputTokens: generation.outputTokens, latencyMs: generation.latencyMs, ...(qorx ? { qorx } : {}) } };
     } catch (cause) {
       if (cause instanceof Error && cause.message === 'AI_DAILY_LIMIT_REACHED') throw cause;

@@ -70,7 +70,10 @@ type StudioTestMessage = {
   body: string;
   handoff?: boolean;
   reason?: string;
+  timing?: StudioTestTiming;
 };
+
+type StudioTestTiming = { totalMs: number; modelMs: number | null; qorxMs: number | null; model: string };
 
 type StudioTestResponse = {
   ok?: boolean;
@@ -78,6 +81,7 @@ type StudioTestResponse = {
   handoff?: boolean;
   reason?: string;
   error?: string;
+  timing?: StudioTestTiming;
 };
 
 type KnowledgeSource = {
@@ -630,6 +634,7 @@ export function AgentStudio() {
         body: result.reply!,
         handoff: result.handoff,
         reason: result.reason,
+        timing: result.timing,
       }]);
     } catch (cause) {
       setTestError(cause instanceof Error ? cause.message : 'The test response could not be completed.');
@@ -843,6 +848,7 @@ export function AgentStudio() {
               <div key={message.id} className={`studio-test-message is-${message.role}`}>
                 <p>{message.body}</p>
                 {message.handoff && <span>Team handoff{message.reason ? ` · ${message.reason}` : ''}</span>}
+                {message.timing && <small className="studio-test-message__timing">Answered in {(message.timing.totalMs / 1000).toFixed(1)} s{message.timing.modelMs !== null ? ` · model ${(message.timing.modelMs / 1000).toFixed(1)} s` : ''}{message.timing.qorxMs !== null ? ` · Qorx ${message.timing.qorxMs} ms` : ''}</small>}
               </div>
             ))}
             {testingReply && <p className="is-thinking">ORIN AI is checking the approved information…</p>}

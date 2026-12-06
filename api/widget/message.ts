@@ -72,7 +72,7 @@ type WidgetSession = {
   expiresAt: number;
 };
 type CerebrasResponse = { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string } };
-type AgentReply = { reply: string; needs_handoff: boolean; reason: string };
+type AgentReply = { reply: string; needs_handoff: boolean; reason: string; route?: { model: string; latencyMs: number; qorx?: { latencyMs: number } } };
 type MetaPageCredential = {
   id: string;
   name: string;
@@ -514,7 +514,7 @@ async function persistCustomerMessage(
   occurredAt: string,
 ) {
   const base = `workspaces/${workspaceId}`;
-  const accepted = await commitWrites(projectId, accessToken, [
+  const acceptedWrite = commitWrites(projectId, accessToken, [
     {
       update: { name: documentName(projectId, `${base}/providerEvents/${eventId}`), fields: {
         provider: stringValue('website'), type: stringValue('message.received'), sourceEventHash: stringValue(eventId), receivedAt: timestampValue(new Date().toISOString()),
@@ -555,12 +555,13 @@ async function persistCustomerMessage(
       currentDocument: { exists: false },
     },
   ]);
-  const started = await commitWrites(projectId, accessToken, [{
+  const startedWrite = commitWrites(projectId, accessToken, [{
     update: { name: documentName(projectId, `${base}/events/conversation_${conversationId}`), fields: {
       type: stringValue('conversation.started'), provider: stringValue('website'), channel: stringValue('Website'), conversationId: stringValue(conversationId), contactId: stringValue(contactId), occurredAt: timestampValue(occurredAt), value: integerValue(0),
     } },
     currentDocument: { exists: false },
   }]);
+  const [accepted, started] = await Promise.all([acceptedWrite, startedWrite]);
   return { accepted, started };
 }
 
@@ -644,25 +645,31 @@ async function testStudioReply(req: ApiRequest, body: MessageBody) {
   const message = cleanText(body.message, 1_200);
   if (!/^[A-Za-z0-9_-]{8,200}$/.test(workspaceId) || !/^[A-Za-z0-9_-]{8,128}$/.test(agentId) || !message) throw new Error('INVALID_REQUEST');
   const { projectId, accessToken } = await googleAccessToken();
-  const membership = account.orinApiWorkspaceId ? null : await getDocument(projectId, accessToken, `workspaces/${workspaceId}/members/${uid}`);
-  if (account.orinApiWorkspaceId ? account.orinApiWorkspaceId !== workspaceId : !membership || !studioRoleCanTest(fieldString(membership, 'role'))) throw new Error('FORBIDDEN');
   const now = Date.now();
-  await enforceRateLimit(projectId, accessToken, {
+  const [membership, agent] = await Promise.all([
+    account.orinApiWorkspaceId ? null : getDocument(projectId, accessToken, `workspaces/${workspaceId}/members/${uid}`),
+    getDocument(projectId, accessToken, `workspaces/${workspaceId}/agents/${agentId}`),
+  ]);
+  if (account.orinApiWorkspaceId ? account.orinApiWorkspaceId !== workspaceId : !membership || !studioRoleCanTest(fieldString(membership, 'role'))) throw new Error('FORBIDDEN');
+  if (!agent) throw new Error('TEST_AGENT_NOT_FOUND');
+  const [userHash, testConversationId] = await Promise.all([stableId('studio-test-user', uid), stableId('studio-test', uid, agentId)]);
+  const rateLimit = enforceRateLimit(projectId, accessToken, {
     version: 1,
     widgetKey: 'studio-test',
     sessionId: agentId,
     origin: 'https://orin.idra-ai.com',
-    ipHash: await stableId('studio-test-user', uid),
+    ipHash: userHash,
     issuedAt: now,
     expiresAt: now + 60_000,
   });
-  const agent = await getDocument(projectId, accessToken, `workspaces/${workspaceId}/agents/${agentId}`);
-  if (!agent) throw new Error('TEST_AGENT_NOT_FOUND');
   const config = (decodeValue(agent.fields?.config) || {}) as Record<string, unknown>;
   const history = cleanStudioHistory(body.history);
-  const result = await generateReply(projectId, accessToken, workspaceId, agentId, agent, config, history, message, await stableId('studio-test', uid, agentId));
+  const [result] = await Promise.all([
+    generateReply(projectId, accessToken, workspaceId, agentId, agent, config, history, message, testConversationId),
+    rateLimit,
+  ]);
   const testedAt = new Date().toISOString();
-  await commitWrites(projectId, accessToken, [{
+  waitUntil(commitWrites(projectId, accessToken, [{
     update: { name: documentName(projectId, `workspaces/${workspaceId}/agents/${agentId}`), fields: {
       lastTestedAt: timestampValue(testedAt),
       lastTestedBy: stringValue(uid),
@@ -672,8 +679,11 @@ async function testStudioReply(req: ApiRequest, body: MessageBody) {
     updateMask: { fieldPaths: ['lastTestedAt', 'lastTestedBy', 'lastTestOutcome', 'lastTestHandoff'] },
     updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
     currentDocument: { exists: true },
-  }]);
-  return { ok: true, reply: result.reply, handoff: result.needs_handoff, reason: result.reason };
+  }]).catch(() => undefined));
+  return {
+    ok: true, reply: result.reply, handoff: result.needs_handoff, reason: result.reason,
+    timing: { totalMs: Date.now() - now, modelMs: result.route?.latencyMs ?? null, qorxMs: result.route?.qorx?.latencyMs ?? null, model: result.route?.model || '' },
+  };
 }
 
 async function syncWidgetReplies(body: MessageBody) {
@@ -1761,22 +1771,31 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (!/^ow_[A-Za-z0-9_-]{20,80}$/.test(widgetKey) || !/^[A-Za-z0-9_-]{12,128}$/.test(requestId) || !message) throw new Error('INVALID_REQUEST');
     const session = await verifySession(body.token, widgetKey);
     const { projectId, accessToken } = await googleAccessToken();
-    await enforceRateLimit(projectId, accessToken, session);
-    const widget = await getDocument(projectId, accessToken, `publicWidgets/${widgetKey}`);
+    const [, widget] = await Promise.all([
+      enforceRateLimit(projectId, accessToken, session),
+      getDocument(projectId, accessToken, `publicWidgets/${widgetKey}`),
+    ]);
     if (!widget || fieldString(widget, 'status') !== 'active') throw new Error('WIDGET_NOT_FOUND');
     const workspaceId = fieldString(widget, 'workspaceId');
     const agentId = fieldString(widget, 'agentId');
     if (!widgetWorkspaceIdIsValid(workspaceId) || !/^[A-Za-z0-9_-]{8,128}$/.test(agentId)) throw new Error('WIDGET_NOT_FOUND');
-    const agent = await getDocument(projectId, accessToken, `workspaces/${workspaceId}/agents/${agentId}`);
-    if (!agent || fieldString(agent, 'status') !== 'active') throw new Error('AGENT_NOT_ACTIVE');
-    const config = (decodeValue(agent.fields?.config) || {}) as Record<string, unknown>;
     const conversationId = await stableId('website-conversation', widgetKey, session.sessionId);
     const contactId = await stableId('website-contact', widgetKey, session.sessionId);
     const eventId = await stableId('website-event', widgetKey, session.sessionId, requestId);
     const messageId = await stableId('website-message', eventId);
     const replyMessageId = await stableId('website-reply', eventId);
     const existingReplyPath = `workspaces/${workspaceId}/conversations/${conversationId}/messages/${replyMessageId}`;
-    const existingReply = await getDocument(projectId, accessToken, existingReplyPath);
+    const [agent, existingReply, historyDocuments] = await Promise.all([
+      getDocument(projectId, accessToken, `workspaces/${workspaceId}/agents/${agentId}`),
+      getDocument(projectId, accessToken, existingReplyPath),
+      queryDocuments(projectId, accessToken, `workspaces/${workspaceId}/conversations/${conversationId}`, {
+        from: [{ collectionId: 'messages' }],
+        orderBy: [{ field: { fieldPath: 'sentAt' }, direction: 'DESCENDING' }],
+        limit: 12,
+      }),
+    ]);
+    if (!agent || fieldString(agent, 'status') !== 'active') throw new Error('AGENT_NOT_ACTIVE');
+    const config = (decodeValue(agent.fields?.config) || {}) as Record<string, unknown>;
     if (existingReply) return res.status(200).json({
       ok: true,
       reply: fieldString(existingReply, 'body'),
@@ -1785,11 +1804,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       cursor: new Date(session.issuedAt).toISOString(),
     });
 
-    const historyDocuments = await queryDocuments(projectId, accessToken, `workspaces/${workspaceId}/conversations/${conversationId}`, {
-      from: [{ collectionId: 'messages' }],
-      orderBy: [{ field: { fieldPath: 'sentAt' }, direction: 'DESCENDING' }],
-      limit: 12,
-    });
     const history = historyDocuments
       .map((document) => ({
         role: fieldString(document, 'senderType') === 'agent' ? 'assistant' : 'user',
@@ -1801,8 +1815,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       .slice(-10)
       .map(({ role, content }) => ({ role, content }));
     const customerAt = new Date().toISOString();
-    const customerWrite = await persistCustomerMessage(projectId, accessToken, workspaceId, conversationId, contactId, messageId, eventId, message, customerAt);
-    const result = await generateReply(projectId, accessToken, workspaceId, agentId, agent, config, history as Array<{ role: 'assistant' | 'user'; content: string }>, message, conversationId);
+    const [customerWrite, result] = await Promise.all([
+      persistCustomerMessage(projectId, accessToken, workspaceId, conversationId, contactId, messageId, eventId, message, customerAt),
+      generateReply(projectId, accessToken, workspaceId, agentId, agent, config, history as Array<{ role: 'assistant' | 'user'; content: string }>, message, conversationId),
+    ]);
     const agentWrite = await persistAgentReply(projectId, accessToken, workspaceId, conversationId, contactId, replyMessageId, eventId, fieldString(agent, 'name') || 'ORIN AI', result, customerAt);
     const automationTasks = [
       ...(customerWrite.started ? [deliverAutomationEvent(projectId, accessToken, {

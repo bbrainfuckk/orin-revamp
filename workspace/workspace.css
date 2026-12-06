@@ -1354,6 +1354,7 @@
 .studio-test-message.is-agent { justify-self: start; }
 .studio-test-message.is-agent p { color: #455349; background: #edf1ee; border-radius: 10px 10px 10px 2px; }
 .studio-test-message span { padding-left: 5px; color: #8a554d; font-size: 0.51rem; line-height: 1.4; }
+.studio-test-message__timing { padding-left: 5px; color: #7b877f; font-size: 0.5rem; line-height: 1.4; }
 .studio-preview__composer { display: grid; margin-top: 9px; padding: 5px; background: #fff; border: 1px solid #dce3dd; border-radius: 10px; grid-template-columns: minmax(0, 1fr) 34px; gap: 5px; }
 .studio-preview__composer input { min-width: 0; height: 34px; padding: 0 8px; color: #38463c; background: transparent; border: 0; outline: 0; font: 560 0.61rem inherit; }
 .studio-preview__composer button { display: grid; width: 34px; height: 34px; place-items: center; color: #f3f6f4; background: #26332a; border: 0; border-radius: 7px; cursor: pointer; }

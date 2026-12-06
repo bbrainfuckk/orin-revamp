@@ -92,6 +92,10 @@ export function qorxPromptBlock(resolution: QorxResolution | null) {
   ].join('\n');
 }
 
+// Qorx is stateless and deterministic: the same documents and question always
+// return the same proof, so a warm instance answers repeats from memory.
+const resolutionCache = new Map<string, QorxResolution>();
+
 export async function resolveQorxContext(input: {
   projectId: string;
   accessToken: string;
@@ -110,24 +114,28 @@ export async function resolveQorxContext(input: {
   const token = text(process.env.QORX_EDGE_TOKEN, 8_000);
   if (!url || !token) throw new Error('QORX_NOT_CONFIGURED');
   const startedAt = Date.now();
+  const body = JSON.stringify({
+    query: text(input.query, 2_000),
+    instructions: text(input.instructions, 24_000),
+    provider: text(input.provider, 40),
+    model: text(input.model, 180),
+    budget_tokens: number(input.config.qorxContextBudget, 420, 128, 1_200),
+    limit: 6,
+    documents,
+  });
+  const cacheKey = createHash('sha256').update(body).digest('hex');
+  const cached = resolutionCache.get(cacheKey);
+  if (cached) return { ...cached, latencyMs: 0 };
   const response = await fetch(`${url}/v1/context/resolve`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      query: text(input.query, 2_000),
-      instructions: text(input.instructions, 24_000),
-      provider: text(input.provider, 40),
-      model: text(input.model, 180),
-      budget_tokens: number(input.config.qorxContextBudget, 420, 128, 1_200),
-      limit: 6,
-      documents,
-    }),
+    body,
     signal: AbortSignal.timeout(2_000),
   });
   const payload = await response.json().catch(() => ({})) as QorxResponse;
   if (!response.ok || payload.engine !== 'qorx-og-void-rust') throw new Error('QORX_UNAVAILABLE');
   const coverage = ['supported', 'partial', 'not_found'].includes(String(payload.coverage)) ? payload.coverage as QorxResolution['coverage'] : 'not_found';
-  return {
+  const resolution = {
     engine: 'qorx-og-void-rust',
     coverage,
     context: text(payload.context, 16_000),
@@ -139,4 +147,7 @@ export async function resolveQorxContext(input: {
     quarksUsed: number(payload.budget?.quarks_used, 0, 0, 16),
     latencyMs: Date.now() - startedAt,
   } satisfies QorxResolution;
+  if (resolutionCache.size >= 200) resolutionCache.delete(resolutionCache.keys().next().value!);
+  resolutionCache.set(cacheKey, resolution);
+  return resolution;
 }

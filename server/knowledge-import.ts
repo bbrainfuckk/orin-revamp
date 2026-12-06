@@ -237,6 +237,10 @@ function queryTerms(query: string) {
   return [...new Set(matches.filter((term) => term.length > 1))].slice(0, 20);
 }
 
+// A source's chunks only change when its updatedAt changes, so a warm instance
+// reads each version from Firestore once.
+const chunkCache = new Map<string, Awaited<ReturnType<typeof listDocuments>>>();
+
 export async function loadQorxKnowledgeDocuments(projectId: string, accessToken: string, workspaceId: string, agentId: string, query: string) {
   const metadata = await listDocuments(projectId, accessToken, `workspaces/${workspaceId}/agents/${agentId}/knowledgeSources`, 100);
   const terms = queryTerms(query);
@@ -246,10 +250,16 @@ export async function loadQorxKnowledgeDocuments(projectId: string, accessToken:
   }).sort((a, b) => b.score - a.score || b.updatedAt.localeCompare(a.updatedAt));
   const matching = rankedSources.filter((source) => source.score > 0);
   const selected = (matching.length ? matching : rankedSources).slice(0, 6);
-  const chunkGroups = await Promise.all(selected.map(async ({ document }) => {
+  const chunkGroups = await Promise.all(selected.map(async ({ document, updatedAt }) => {
     const sourceId = documentId(document);
     const title = fieldString(document, 'title');
-    const chunks = await listDocuments(projectId, accessToken, `workspaces/${workspaceId}/agents/${agentId}/knowledgeSources/${sourceId}/chunks`, 100);
+    const cacheKey = `${workspaceId}/${agentId}/${sourceId}@${updatedAt}`;
+    let chunks = updatedAt ? chunkCache.get(cacheKey) : undefined;
+    if (!chunks) {
+      chunks = await listDocuments(projectId, accessToken, `workspaces/${workspaceId}/agents/${agentId}/knowledgeSources/${sourceId}/chunks`, 100);
+      if (chunkCache.size >= 200) chunkCache.delete(chunkCache.keys().next().value!);
+      chunkCache.set(cacheKey, chunks);
+    }
     return chunks.map((chunk) => ({
       id: `${sourceId}-${documentId(chunk)}`,
       title,

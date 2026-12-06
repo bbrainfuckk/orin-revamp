@@ -1797,7 +1797,8 @@ async function processMetaAutoReply(projectId: string, accessToken: string, even
     .map(({ role, content }) => ({ role, content }));
   const config = (decodeValue(agent.fields?.config) || {}) as Record<string, unknown>;
   const showTyping = event.channel === 'Messenger' && 'pages' in credential;
-  if (showTyping) await deliverMessengerSenderAction(event, credential, providerToken, 'typing_on');
+  // The typing indicator goes out while the reply is being written, not before.
+  const typingOn = showTyping ? deliverMessengerSenderAction(event, credential, providerToken, 'typing_on') : Promise.resolve(false);
   const priorCustomerMessages = history.filter((item) => item.role === 'user').map((item) => item.content);
   const immediateHandoff = !voiceRequested
     ? proactiveHandoffOffer(proactiveHandoffReason(event.body, priorCustomerMessages, ''))
@@ -1812,6 +1813,7 @@ async function processMetaAutoReply(projectId: string, accessToken: string, even
       }
     : await generateMetaAgentReply(projectId, accessToken, event.workspaceId, agentId, agent, config, history, event.body, event.conversationId, voiceDeliveryAvailable));
   if (!result && voiceDeliveryAvailable) result = { reply: voiceCommandSpeech(event.body), needs_handoff: false, reason: '' };
+  await typingOn;
   await profileEnrichment.catch(() => undefined);
   if (!result) {
     if (showTyping) await deliverMessengerSenderAction(event, credential, providerToken, 'typing_off');
