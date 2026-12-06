@@ -114,8 +114,12 @@ function directModelId(provider: AiProviderId, model: string) {
   return normalized.startsWith(`${provider}/`) ? normalized.slice(provider.length + 1) : normalized;
 }
 
+// On Vercel the project's own sign-in token arrives with each request, so the gateway needs no stored key.
 function gatewayAuthorization() {
-  return clean(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN, 8_000);
+  const key = clean(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN, 8_000);
+  if (key) return key;
+  const context = (globalThis as Record<symbol, { get?: () => { headers?: Record<string, string | undefined> } } | undefined>)[Symbol.for('@vercel/request-context')];
+  return clean(context?.get?.()?.headers?.['x-vercel-oidc-token'], 8_000);
 }
 
 export async function getAiModelCatalog(provider = '', apiKey = ''): Promise<AiModelSummary[]> {
@@ -198,13 +202,17 @@ function autoModelScore(model: AiModelSummary) {
   if (/flash|mini|haiku|nano|small|fast/.test(label)) score -= 55;
   if (/coder|vision|image|audio|preview|reason|thinking|pro\b|opus/.test(label)) score += 95;
   if (model.contextWindow && model.contextWindow < 16_000) score += 200;
+  // Batch-priced variants answer hours later, so they never serve a live chat.
+  if (/batch/.test(label)) score += 1_000;
   score += Math.min(90, (model.outputPrice || 0) * 1_000_000);
   return score;
 }
 
 async function selectAutomaticModel(preferredProvider = '') {
-  const models = await getAiModelCatalog(preferredProvider);
-  return models.sort((left, right) => autoModelScore(left) - autoModelScore(right))[0] || null;
+  const all = await getAiModelCatalog();
+  // A provider the gateway does not list (a key-only one) falls back to the whole catalogue.
+  const preferred = all.filter((model) => model.provider === preferredProvider);
+  return (preferred.length ? preferred : [...all]).sort((left, right) => autoModelScore(left) - autoModelScore(right))[0] || null;
 }
 
 export async function readAiCredential(projectId: string, accessToken: string, workspaceId: string, provider: AiProviderId) {
@@ -285,7 +293,10 @@ async function gatewayGeneration(modelId: string, system: string, history: ChatM
     signal: AbortSignal.timeout(18_000),
   });
   const payload = await response.json().catch(() => ({})) as { choices?: Array<{ message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number }; error?: { message?: string } };
-  if (!response.ok) throw new Error(response.status === 402 ? 'AI_BUDGET_EXCEEDED' : response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_PROVIDER_UNAVAILABLE');
+  if (!response.ok) {
+    console.warn('AI Gateway rejected the request', { model: modelId, status: response.status, message: clean(payload.error?.message, 240) });
+    throw new Error(response.status === 401 || response.status === 403 ? 'AI_GATEWAY_NOT_READY' : response.status === 402 ? 'AI_BUDGET_EXCEEDED' : response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_PROVIDER_UNAVAILABLE');
+  }
   const inputTokens = Number(payload.usage?.prompt_tokens || estimatedTokens(system + qorxPromptBlock(qorx) + message));
   const outputText = clean(payload.choices?.[0]?.message?.content, 4_000);
   const outputTokens = Number(payload.usage?.completion_tokens || estimatedTokens(outputText));
@@ -464,11 +475,9 @@ export async function generateRoutedAgentReply(input: {
     ? readAiCredential(input.projectId, input.accessToken, input.workspaceId, provider)
     : Promise.resolve(null);
   const gatewayReady = Boolean(gatewayAuthorization());
-  const needsAutomaticModel = gatewayReady && (mode === 'byok'
-    ? configBoolean(input.config, 'aiAllowManagedFallback', true)
-    : mode === 'orin_auto' || !preferredModel);
+  const needsAutomaticModel = gatewayReady && mode !== 'byok' && (mode === 'orin_auto' || !preferredModel);
   const automaticPromise = needsAutomaticModel
-    ? selectAutomaticModel(mode === 'byok' && selectedProvider === 'openrouter' ? '' : selectedProvider).catch(() => null)
+    ? selectAutomaticModel(selectedProvider).catch(() => null)
     : Promise.resolve(null);
   // The budget check runs beside Qorx, so it counts the whole Qorx context budget up front.
   const budgetPromise = enforceDailyBudget(input.projectId, input.accessToken, input.workspaceId, input.agentId, dailyLimit, estimatedTokens(input.system + input.message) + configNumber(input.config, 'qorxContextBudget', 420, 128, 1_200));
@@ -482,8 +491,13 @@ export async function generateRoutedAgentReply(input: {
     } else {
       console.warn('AI BYOK route unavailable', { provider, credentialConnected: Boolean(credential), modelConfigured: Boolean(preferredModel) });
     }
-    if (configBoolean(input.config, 'aiAllowManagedFallback', true)) {
-      if (automatic) attempts.push(() => gatewayGeneration(automatic.id, input.system, input.history, input.message, temperature, maxTokens, qorx));
+    if (gatewayReady && configBoolean(input.config, 'aiAllowManagedFallback', true)) {
+      // The fallback model is only looked up when the workspace's own key did not answer.
+      attempts.push(async () => {
+        const fallback = await selectAutomaticModel(selectedProvider === 'openrouter' ? '' : selectedProvider);
+        if (!fallback) throw new Error('AI_PROVIDER_UNAVAILABLE');
+        return gatewayGeneration(fallback.id, input.system, input.history, input.message, temperature, maxTokens, qorx);
+      });
     }
   } else {
     const primary = gatewayReady ? preferredModel || automatic?.id || '' : '';
@@ -497,6 +511,7 @@ export async function generateRoutedAgentReply(input: {
     attempts.push(() => compatibleGeneration({ provider: 'cerebras', apiKey: legacyKey }, legacyModel, input.system, input.history, input.message, temperature, maxTokens, qorx));
   }
 
+  // The first failure is the route this AI was set to use, so that is the one named to the team.
   let lastError = '';
   for (const attempt of attempts.slice(0, 6)) {
     try {
@@ -507,7 +522,7 @@ export async function generateRoutedAgentReply(input: {
       return { ...parsed, route: { mode, provider: generation.provider, model: generation.model, inputTokens: generation.inputTokens, outputTokens: generation.outputTokens, latencyMs: generation.latencyMs, ...(qorx ? { qorx } : {}) } };
     } catch (cause) {
       if (cause instanceof Error && cause.message === 'AI_DAILY_LIMIT_REACHED') throw cause;
-      if (cause instanceof Error) lastError = cause.message;
+      if (cause instanceof Error && !lastError) lastError = cause.message;
       console.warn('AI generation attempt failed', { mode, provider, error: cause instanceof Error ? cause.message : 'UNKNOWN' });
     }
   }

@@ -622,6 +622,8 @@ async function generateReply(
       AI_CREDENTIAL_REJECTED: 'The AI provider rejected the saved key. Reconnect it under AI model.',
       AI_RATE_LIMITED: 'The AI provider is rate limiting this key. Try again shortly.',
       AI_DAILY_LIMIT_REACHED: 'This AI reached its daily token limit. Raise it under AI model.',
+      AI_GATEWAY_NOT_READY: 'The built-in AI route is not switched on for this ORIN account yet.',
+      AI_BUDGET_EXCEEDED: 'The built-in AI route has used up its credit.',
     } as Record<string, string>)[cause instanceof Error ? cause.message : ''] || 'Response service unavailable';
     return { reply: "I can't verify that right now. I've marked this conversation for the team.", needs_handoff: true, reason };
   }
