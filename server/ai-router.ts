@@ -114,8 +114,12 @@ function directModelId(provider: AiProviderId, model: string) {
   return normalized.startsWith(`${provider}/`) ? normalized.slice(provider.length + 1) : normalized;
 }
 
+// After the gateway refuses this account, it is skipped for five minutes so other routes stay fast.
+let gatewayRefusedUntil = 0;
+
 // On Vercel the project's own sign-in token arrives with each request, so the gateway needs no stored key.
 function gatewayAuthorization() {
+  if (Date.now() < gatewayRefusedUntil) return '';
   const key = clean(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN, 8_000);
   if (key) return key;
   const context = (globalThis as Record<symbol, { get?: () => { headers?: Record<string, string | undefined> } } | undefined>)[Symbol.for('@vercel/request-context')];
@@ -295,6 +299,7 @@ async function gatewayGeneration(modelId: string, system: string, history: ChatM
   const payload = await response.json().catch(() => ({})) as { choices?: Array<{ message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number }; error?: { message?: string } };
   if (!response.ok) {
     console.warn('AI Gateway rejected the request', { model: modelId, status: response.status, message: clean(payload.error?.message, 240) });
+    if (response.status === 401 || response.status === 403) gatewayRefusedUntil = Date.now() + 5 * 60_000;
     throw new Error(response.status === 401 || response.status === 403 ? 'AI_GATEWAY_NOT_READY' : response.status === 402 ? 'AI_BUDGET_EXCEEDED' : response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_PROVIDER_UNAVAILABLE');
   }
   const inputTokens = Number(payload.usage?.prompt_tokens || estimatedTokens(system + qorxPromptBlock(qorx) + message));
