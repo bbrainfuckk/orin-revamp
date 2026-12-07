@@ -897,7 +897,7 @@
 @media (max-width: 560px) { .contacts-dialog fieldset.integration-dialog__body { grid-template-columns: 1fr; } }
 
 .automation-list { display: grid; gap: 8px; margin-top: 38px; }
-.automation-list article { display: grid; min-height: 80px; padding: 14px 16px; align-items: center; background: #fff; border: 1px solid var(--app-line); border-radius: 10px; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 14px; }
+.automation-list article { display: grid; min-height: 80px; padding: 14px 16px; align-items: start; background: #fff; border: 1px solid var(--app-line); border-radius: 10px; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 14px; }
 .automation-list article > span { display: grid; width: 40px; height: 40px; place-items: center; color: #526158; background: #edf1ee; border-radius: 9px; }
 .automation-list article > span svg { width: 18px; }
 .automation-list strong { font-size: 0.7rem; }
@@ -995,6 +995,33 @@
 .automation-dialog > footer button { min-height: 36px; padding: 0 14px; color: #5f6b63; background: transparent; border: 1px solid #dbe2dc; border-radius: 8px; font: 680 0.62rem 'Manrope Variable', sans-serif; cursor: pointer; }
 .automation-dialog > footer button.is-primary { color: #f3f6f4; background: #202a23; border-color: #202a23; }
 .automation-dialog > footer button:disabled { opacity: 0.48; cursor: not-allowed; }
+.automation-steps { margin: 6px 0 0; padding-left: 16px; color: #5d6a61; font-size: .56rem; line-height: 1.6; }
+.automation-last-runs { margin: 10px 0 0; padding: 9px 0 0; list-style: none; border-top: 1px solid var(--app-line); }
+.automation-last-runs > li + li { margin-top: 8px; }
+.automation-last-runs p { margin: 0; color: #879189; font-size: .51rem; }
+.automation-last-runs p span { margin-right: 4px; padding: 3px 6px; color: #4c6e55; background: #eaf2ec; border-radius: 5px; font-size: .47rem; font-weight: 720; }
+.automation-last-runs p span.is-processing, .automation-last-runs p span.is-waiting, .automation-runs article > span.is-waiting { color: #675d4c; background: #f2eee6; }
+.automation-last-runs p span.is-failed { color: #8b514c; background: #f6eae8; }
+.automation-last-runs ol { margin: 4px 0 0; padding-left: 16px; color: #6c776f; font-size: .51rem; line-height: 1.55; }
+.automation-last-runs ol li.is-failed { color: #8b514c; }
+.automation-last-runs ol li.is-skipped { color: #9aa39c; }
+.automation-last-runs small { display: block; margin-top: 4px; padding: 0; color: #879189; background: none; font-size: .51rem; font-weight: 500; text-transform: none; }
+.automation-keywords { display: block; margin-top: 16px; }
+.automation-keywords small, .automation-steps-editor li small { display: block; margin-top: 6px; color: #89948c; font-size: .5rem; line-height: 1.45; }
+.automation-steps-editor { margin-top: 20px; }
+.automation-steps-editor > span { display: block; margin-bottom: 8px; color: #536158; font-size: .59rem; font-weight: 690; }
+.automation-steps-editor ol { display: grid; margin: 0; padding: 0 0 0 22px; gap: 8px; color: #536158; font: 700 .62rem 'Manrope Variable', sans-serif; }
+.automation-steps-editor li { padding: 10px; background: #f3f6f3; border: 1px solid #e0e6e1; border-radius: 9px; }
+.automation-steps-editor li > * + * { margin-top: 8px; }
+.automation-steps-editor li > div { display: flex; gap: 8px; }
+.automation-steps-editor li > div > * { flex: 1; min-width: 0; }
+.automation-steps-editor select, .automation-steps-editor textarea { width: 100%; padding: 0 10px; color: #2c3830; background: #fff; border: 1px solid #dce3dd; border-radius: 8px; outline: 0; font: 600 .62rem 'Manrope Variable', sans-serif; }
+.automation-steps-editor select, .automation-steps-editor input { height: 38px; }
+.automation-steps-editor textarea { padding: 9px 10px; resize: vertical; }
+.automation-steps-editor li button { flex: none; min-height: 38px; padding: 0 10px; color: #8a5d58; background: transparent; border: 0; font: 650 .55rem 'Manrope Variable', sans-serif; cursor: pointer; }
+.automation-steps-editor > button { display: inline-flex; min-height: 34px; margin-top: 10px; padding: 0 12px; align-items: center; gap: 6px; color: #4c6253; background: #edf2ee; border: 1px solid #dce5de; border-radius: 8px; font: 680 .58rem 'Manrope Variable', sans-serif; cursor: pointer; }
+.automation-steps-editor > button svg { width: 13px; }
+.automation-steps-editor > button:disabled { opacity: .48; cursor: not-allowed; }
 
 .analytics-empty { display: grid; min-height: 410px; margin-top: 38px; padding: 38px; background: #fff; border: 1px solid var(--app-line); border-radius: 12px; grid-template-columns: minmax(280px, 0.8fr) minmax(420px, 1.2fr); gap: 54px; align-items: center; }
 .analytics-empty > div > svg { width: 26px; color: #607066; }

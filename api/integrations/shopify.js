@@ -2857,7 +2857,8 @@ function nextSocialOccurrence(current, recurrence) {
 // server/scheduler-store.ts
 var collections = {
   social: "socialScheduleJobs",
-  followup: "followUpScheduleJobs"
+  followup: "followUpScheduleJobs",
+  automation: "automationScheduleJobs"
 };
 function validId(value, maximum = 200) {
   return value.length >= 8 && value.length <= maximum && /^[A-Za-z0-9_-]+$/.test(value);
@@ -3296,7 +3297,7 @@ async function refreshSocialAnalytics(projectId, accessToken, workspaceId) {
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const writes = [];
   let refreshed = 0;
-  let failed = 0;
+  let failed2 = 0;
   for (let index = 0; index < deliveries.length; index += 10) {
     await Promise.all(deliveries.slice(index, index + 10).map(async (delivery) => {
       const deliveryId = delivery.name?.split("/").pop() || "";
@@ -3335,7 +3336,7 @@ async function refreshSocialAnalytics(projectId, accessToken, workspaceId) {
         }
         refreshed += 1;
       } catch (cause) {
-        failed += 1;
+        failed2 += 1;
         const error = cause instanceof Error ? cause.message.split(":")[0].slice(0, 80) : "ANALYTICS_PROVIDER_FAILED";
         writes.push({ update: { name: documentName(projectId, path), fields: { analyticsState: stringValue("error"), analyticsError: stringValue(error), analyticsUpdatedAt: timestampValue(now) } }, updateMask: { fieldPaths: ["analyticsState", "analyticsError", "analyticsUpdatedAt"] } });
       }
@@ -3348,7 +3349,7 @@ async function refreshSocialAnalytics(projectId, accessToken, workspaceId) {
     { update: { name: documentName(projectId, leasePath), fields: { status: stringValue("complete"), completedAt: timestampValue(completedAt) } }, updateMask: { fieldPaths: ["status", "completedAt"] } },
     { update: { name: documentName(projectId, `workspaces/${workspaceId}/socialAnalyticsState/summary`), fields: { payloadJson: stringValue(JSON.stringify(analytics)), updatedAt: timestampValue(completedAt) } } }
   ]);
-  return { ...analytics, cached: false, refresh: { attempted: deliveries.length, refreshed, failed, busy: false } };
+  return { ...analytics, cached: false, refresh: { attempted: deliveries.length, refreshed, failed: failed2, busy: false } };
 }
 
 // server/social-dispatch.ts
@@ -4706,6 +4707,37 @@ function withoutPrivatePlan(plan) {
 // server/orin-api.ts
 var import_functions2 = __toESM(require_functions(), 1);
 
+// server/followup-dispatch.ts
+async function providerCredential(projectId, accessToken, route) {
+  const vault = await getDocument(projectId, accessToken, `workspaces/${route.workspaceId}/connectorVault/${route.provider}`);
+  if (!vault) throw new Error("FOLLOWUP_CONNECTION_MISSING");
+  return decryptJson(fieldString(vault, "ciphertext"), fieldString(vault, "iv"), process.env.CONNECTOR_ENCRYPTION_KEY || "");
+}
+async function deliverFollowUp(projectId, accessToken, route) {
+  const credential = await providerCredential(projectId, accessToken, route);
+  let token = "";
+  let url = "";
+  let body;
+  if (route.provider === "whatsapp") {
+    const whatsapp = credential;
+    if (!whatsapp.accounts.some((account) => account.phones.some((phone) => phone.id === route.providerAccountId))) throw new Error("FOLLOWUP_CONNECTION_MISSING");
+    token = whatsapp.accessToken;
+    url = `https://graph.facebook.com/${whatsapp.graphVersion}/${encodeURIComponent(route.providerAccountId)}/messages`;
+    body = { messaging_product: "whatsapp", recipient_type: "individual", to: route.providerUserId, type: "text", text: { preview_url: false, body: route.message } };
+  } else {
+    const meta = credential;
+    const page = route.channel === "Instagram" ? meta.pages.find((item) => item.instagramBusinessAccount?.id === route.providerAccountId) : meta.pages.find((item) => item.id === route.providerAccountId);
+    if (!page?.accessToken) throw new Error("FOLLOWUP_CONNECTION_MISSING");
+    token = page.accessToken;
+    url = `https://${route.channel === "Instagram" ? "graph.instagram.com" : "graph.facebook.com"}/${meta.graphVersion}/${encodeURIComponent(route.providerAccountId)}/messages`;
+    body = route.channel === "Messenger" ? { recipient: { id: route.providerUserId }, messaging_type: "RESPONSE", message: { text: route.message } } : { recipient: { id: route.providerUserId }, message: { text: route.message } };
+  }
+  const response = await fetch(url, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(12e3) });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error?.code === 190 ? "FOLLOWUP_AUTH_EXPIRED" : response.status === 429 || payload.error?.code === 613 ? "FOLLOWUP_RATE_LIMITED" : "FOLLOWUP_REJECTED");
+  return payload.message_id || payload.messages?.[0]?.id || "";
+}
+
 // server/webhook-connector.ts
 import { resolve4, resolve6 } from "node:dns/promises";
 import { request as httpsRequest } from "node:https";
@@ -4865,6 +4897,9 @@ async function decryptVerifiedWebhook(document) {
 var encoder12 = new TextEncoder();
 var decoder6 = new TextDecoder();
 var followUpDelays = /* @__PURE__ */ new Set([15, 60, 240, 1440, 4320, 10080]);
+var done = (detail = "") => ({ status: "done", detail });
+var skipped = (detail) => ({ status: "skipped", detail });
+var failed = (detail) => ({ status: "failed", detail });
 function cleanText5(value, maximum) {
   return typeof value === "string" ? value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, maximum) : "";
 }
@@ -4932,7 +4967,14 @@ function automationTriggerLabels(type) {
   if (type === "lead.captured") return ["Lead captured"];
   if (type === "conversation.escalated") return ["Human escalation", "Human escalation requested"];
   if (type === "conversation.resolved") return ["Conversation resolved"];
+  if (type === "message.received") return ["Customer message contains"];
   return ["Order or booking attributed", "Attributed order or booking"];
+}
+function messageHasKeyword(message, keywords) {
+  return keywords.some((keyword) => {
+    const phrase = keyword.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+    return Boolean(phrase) && new RegExp(`(?<![\\p{L}\\p{N}])${phrase}(?![\\p{L}\\p{N}])`, "iu").test(message);
+  });
 }
 function normalizeAutomationTag(value) {
   return cleanText5(value, 32).replace(/\s+/g, " ");
@@ -4956,12 +4998,14 @@ async function loadAutomationContext(projectId, accessToken, workspaceId) {
   const automations = automationDocuments.flatMap((document) => {
     const id = document.name?.split("/").pop() || "";
     if (!id || fieldString(document, "status") !== "active") return [];
+    const saved = document.fields?.steps?.arrayValue?.values;
+    const steps = saved ? saved.map((step) => ({ kind: step.mapValue?.fields?.kind?.stringValue || "", config: step.mapValue?.fields?.config?.mapValue?.fields || {} })) : [{ kind: fieldString(document, "action"), config: fieldMap(document, "actionConfig") }];
     return [{
       id,
       name: fieldString(document, "name") || "Untitled automation",
       trigger: fieldString(document, "trigger"),
-      action: fieldString(document, "action"),
-      config: fieldMap(document, "actionConfig")
+      keywords: fieldStringArray5(document, "keywords"),
+      steps: steps.slice(0, 10)
     }];
   });
   return {
@@ -4976,246 +5020,312 @@ async function loadAutomationContext(projectId, accessToken, workspaceId) {
     automations
   };
 }
-function runFields(event, automation, destination, status, error) {
-  return {
-    eventId: stringValue(event.id),
-    eventType: stringValue(event.type),
-    destination: stringValue(destination),
-    status: stringValue(status),
-    automationId: stringValue(automation.id),
-    automationName: stringValue(automation.name),
-    automationIds: stringArrayValue([automation.id]),
-    action: stringValue(automation.action),
-    error: stringValue(error.slice(0, 240)),
-    occurredAt: timestampValue(event.occurredAt),
-    updatedAt: timestampValue((/* @__PURE__ */ new Date()).toISOString())
-  };
-}
-async function recordBuiltInFailure(projectId, accessToken, event, automation, destination, error) {
-  const runId = await stableId("automation-run", event.id, automation.id);
+var hasContact = (event) => /^[A-Za-z0-9_-]{8,128}$/.test(event.contactId);
+var contactPath = (event) => `workspaces/${event.workspaceId}/contacts/${event.contactId}`;
+async function addContactTag(projectId, accessToken, event, config) {
+  const tag = normalizeAutomationTag(configString(config, "tag"));
+  if (!tag) return failed("Automation tag is missing");
+  if (!hasContact(event)) return failed("Event has no customer record");
+  if (!await getDocument(projectId, accessToken, contactPath(event))) return failed("Customer record was not found");
   await commitWrites(projectId, accessToken, [{
-    update: { name: documentName(projectId, `workspaces/${event.workspaceId}/automationRuns/${runId}`), fields: runFields(event, automation, destination, "failed", error) },
+    transform: {
+      document: documentName(projectId, contactPath(event)),
+      fieldTransforms: [
+        { fieldPath: "tags", appendMissingElements: { values: [stringValue(tag)] } },
+        { fieldPath: "updatedAt", setToServerValue: "REQUEST_TIME" }
+      ]
+    },
+    currentDocument: { exists: true }
+  }]);
+  return done(`Tag: ${tag}`);
+}
+async function createFollowUpTask(projectId, accessToken, event, automation, index) {
+  const { config } = automation.steps[index];
+  const title = cleanText5(configString(config, "taskTitle"), 120);
+  const delayMinutes = normalizeFollowUpDelay(configNumber(config, "delayMinutes"));
+  if (!title || !delayMinutes) return failed("Follow-up configuration is incomplete");
+  const taskId = await stableId("automation-task", event.id, automation.id, String(index));
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  await commitWrites(projectId, accessToken, [{
+    update: { name: documentName(projectId, `workspaces/${event.workspaceId}/tasks/${taskId}`), fields: {
+      title: stringValue(title),
+      status: stringValue("open"),
+      contactId: stringValue(event.contactId),
+      contactName: stringValue(event.contactName || "Customer"),
+      conversationId: stringValue(event.conversationId || ""),
+      channel: stringValue(event.channel),
+      eventId: stringValue(event.id),
+      eventType: stringValue(event.type),
+      automationId: stringValue(automation.id),
+      automationName: stringValue(automation.name),
+      dueAt: timestampValue(new Date(Date.now() + delayMinutes * 6e4).toISOString()),
+      createdAt: timestampValue(now),
+      updatedAt: timestampValue(now)
+    } },
     currentDocument: { exists: false }
   }], true);
+  return done(title);
 }
-async function addContactTag(projectId, accessToken, event, automation) {
-  const tag = normalizeAutomationTag(configString(automation.config, "tag"));
-  if (!tag) return recordBuiltInFailure(projectId, accessToken, event, automation, "contact", "Automation tag is missing");
-  if (!/^[A-Za-z0-9_-]{8,128}$/.test(event.contactId)) return recordBuiltInFailure(projectId, accessToken, event, automation, "contact", "Event has no customer record");
-  const contactPath = `workspaces/${event.workspaceId}/contacts/${event.contactId}`;
-  if (!await getDocument(projectId, accessToken, contactPath)) return recordBuiltInFailure(projectId, accessToken, event, automation, "contact", "Customer record was not found");
-  const runId = await stableId("automation-run", event.id, automation.id);
-  const accepted = await commitWrites(projectId, accessToken, [
-    {
-      transform: {
-        document: documentName(projectId, contactPath),
-        fieldTransforms: [
-          { fieldPath: "tags", appendMissingElements: { values: [stringValue(tag)] } },
-          { fieldPath: "updatedAt", setToServerValue: "REQUEST_TIME" }
-        ]
-      },
-      currentDocument: { exists: true }
-    },
-    {
-      update: { name: documentName(projectId, `workspaces/${event.workspaceId}/automationRuns/${runId}`), fields: runFields(event, automation, "contact", "succeeded", "") },
-      currentDocument: { exists: false }
-    }
-  ], true);
-  if (accepted || await getDocument(projectId, accessToken, `workspaces/${event.workspaceId}/automationRuns/${runId}`)) return;
-  await recordBuiltInFailure(projectId, accessToken, event, automation, "contact", "Customer record was not found");
-}
-async function createFollowUpTask(projectId, accessToken, event, automation) {
-  const title = cleanText5(configString(automation.config, "taskTitle"), 120);
-  const delayMinutes = normalizeFollowUpDelay(configNumber(automation.config, "delayMinutes"));
-  if (!title || !delayMinutes) return recordBuiltInFailure(projectId, accessToken, event, automation, "follow-up tasks", "Follow-up configuration is incomplete");
-  const [taskId, runId] = await Promise.all([
-    stableId("automation-task", event.id, automation.id),
-    stableId("automation-run", event.id, automation.id)
-  ]);
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  const dueAt = new Date(Date.now() + delayMinutes * 6e4).toISOString();
-  await commitWrites(projectId, accessToken, [
-    {
-      update: { name: documentName(projectId, `workspaces/${event.workspaceId}/tasks/${taskId}`), fields: {
-        title: stringValue(title),
-        status: stringValue("open"),
-        contactId: stringValue(event.contactId),
-        contactName: stringValue(event.contactName || "Customer"),
-        conversationId: stringValue(event.conversationId || ""),
-        channel: stringValue(event.channel),
-        eventId: stringValue(event.id),
-        eventType: stringValue(event.type),
-        automationId: stringValue(automation.id),
-        automationName: stringValue(automation.name),
-        dueAt: timestampValue(dueAt),
-        createdAt: timestampValue(now),
-        updatedAt: timestampValue(now)
-      } },
-      currentDocument: { exists: false }
-    },
-    {
-      update: { name: documentName(projectId, `workspaces/${event.workspaceId}/automationRuns/${runId}`), fields: runFields(event, automation, "follow-up tasks", "succeeded", "") },
-      currentDocument: { exists: false }
-    }
-  ], true);
-}
-async function notifyTeamMember(projectId, accessToken, event, automation) {
-  const recipientId = cleanText5(configString(automation.config, "memberId"), 200);
-  const title = normalizeNotificationTitle(configString(automation.config, "notificationTitle"));
-  if (!/^[A-Za-z0-9_-]{8,200}$/.test(recipientId) || !title) return recordBuiltInFailure(projectId, accessToken, event, automation, "team notification", "Team notification configuration is incomplete");
+async function notifyTeamMember(projectId, accessToken, event, automation, index) {
+  const { config } = automation.steps[index];
+  const recipientId = cleanText5(configString(config, "memberId"), 200);
+  const title = normalizeNotificationTitle(configString(config, "notificationTitle"));
+  if (!/^[A-Za-z0-9_-]{8,200}$/.test(recipientId) || !title) return failed("Team notification configuration is incomplete");
   const member = await getDocument(projectId, accessToken, `workspaces/${event.workspaceId}/members/${recipientId}`);
-  if (!member || !["owner", "admin", "editor", "viewer"].includes(fieldString(member, "role"))) return recordBuiltInFailure(projectId, accessToken, event, automation, "team notification", "The selected team member no longer has access");
-  const [notificationId, runId] = await Promise.all([
-    stableId("automation-notification", event.id, automation.id, recipientId),
-    stableId("automation-run", event.id, automation.id)
-  ]);
+  if (!member || !["owner", "admin", "editor", "viewer"].includes(fieldString(member, "role"))) return failed("The selected team member no longer has access");
+  const notificationId = await stableId("automation-notification", event.id, automation.id, recipientId, String(index));
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const detail = [event.contactName || "Customer", event.channel, cleanText5(event.preview || event.body, 160)].filter(Boolean).join(" \xB7 ").slice(0, 240);
-  const accepted = await commitWrites(projectId, accessToken, [
+  await commitWrites(projectId, accessToken, [{
+    update: { name: documentName(projectId, `workspaces/${event.workspaceId}/notifications/${notificationId}`), fields: {
+      recipientId: stringValue(recipientId),
+      title: stringValue(title),
+      body: stringValue(detail),
+      status: stringValue("unread"),
+      eventId: stringValue(event.id),
+      eventType: stringValue(event.type),
+      contactId: stringValue(event.contactId),
+      conversationId: stringValue(event.conversationId || ""),
+      automationId: stringValue(automation.id),
+      automationName: stringValue(automation.name),
+      createdAt: timestampValue(now),
+      updatedAt: timestampValue(now)
+    } },
+    currentDocument: { exists: false }
+  }], true);
+  return done(title);
+}
+async function checkCondition(projectId, accessToken, event, config) {
+  const check = configString(config, "check");
+  const value = cleanText5(configString(config, "value"), 80);
+  if (!value || !["tag", "stage", "channel"].includes(check)) return failed("Condition is not set");
+  if (check === "channel") return event.channel.toLowerCase() === value.toLowerCase() ? done(`Channel is ${value}`) : skipped(`Channel is ${event.channel || "unknown"}, not ${value}`);
+  const contact = hasContact(event) ? await getDocument(projectId, accessToken, contactPath(event)) : null;
+  if (!contact) return failed("Customer record was not found");
+  if (check === "stage") {
+    const stage = fieldString(contact, "stage") || "new";
+    return stage === value ? done(`Contact is in stage ${value}`) : skipped(`Contact is in stage ${stage}, not ${value}`);
+  }
+  return fieldStringArray5(contact, "tags").some((tag) => tag.toLowerCase() === value.toLowerCase()) ? done(`Contact has the tag ${value}`) : skipped(`Contact does not have the tag ${value}`);
+}
+async function setContactStage(projectId, accessToken, event, config) {
+  const stage = configString(config, "stage");
+  if (!contactStages.includes(stage)) return failed("Stage is not set");
+  if (!hasContact(event) || !await getDocument(projectId, accessToken, contactPath(event))) return failed("Customer record was not found");
+  await commitWrites(projectId, accessToken, [{
+    update: { name: documentName(projectId, contactPath(event)), fields: { stage: stringValue(stage) } },
+    updateMask: { fieldPaths: ["stage"] },
+    updateTransforms: [{ fieldPath: "updatedAt", setToServerValue: "REQUEST_TIME" }],
+    currentDocument: { exists: true }
+  }]);
+  return done(`Stage: ${stage}`);
+}
+var sendFailures = {
+  FOLLOWUP_CONNECTION_MISSING: "The channel is not connected",
+  FOLLOWUP_AUTH_EXPIRED: "The channel sign-in expired. Connect it again.",
+  FOLLOWUP_RATE_LIMITED: "The channel is busy. Try again later."
+};
+async function sendCustomerMessage(projectId, accessToken, event, automation, index) {
+  const message = cleanText5(configString(automation.steps[index].config, "message"), 1e3);
+  if (!message) return failed("Message text is missing");
+  if (!event.conversationId) return failed("This event has no conversation to reply in");
+  const provider = event.channel === "Website" ? "website" : event.channel === "WhatsApp" ? "whatsapp" : ["Messenger", "Instagram"].includes(event.channel) ? "meta" : "";
+  if (!provider) return failed(`Sending is not available on ${event.channel || "this channel"} yet`);
+  const base = `workspaces/${event.workspaceId}`;
+  if (provider === "website") {
+    const contact = hasContact(event) ? await getDocument(projectId, accessToken, contactPath(event)) : null;
+    if (!(Date.now() - Date.parse(fieldTimestamp(contact, "lastSeenAt")) <= 2 * 60 * 6e4)) return failed("The website visitor has left the chat");
+  } else {
+    const route = await getDocument(projectId, accessToken, `conversationRoutes/${provider}_${event.conversationId}`);
+    if (!route || !fieldBoolean(route, "active") || fieldString(route, "workspaceId") !== event.workspaceId) return failed("The channel is not connected");
+    if (!(Date.now() - Date.parse(fieldTimestamp(route, "lastInboundAt")) <= 24 * 60 * 6e4)) return failed("The 24 hour reply window has closed");
+    try {
+      await deliverFollowUp(projectId, accessToken, {
+        workspaceId: event.workspaceId,
+        provider,
+        channel: event.channel,
+        providerAccountId: fieldString(route, "providerAccountId"),
+        providerUserId: fieldString(route, "providerUserId"),
+        message
+      });
+    } catch (cause) {
+      return failed(sendFailures[cause instanceof Error ? cause.message : ""] || "The channel did not accept the message");
+    }
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const messageId = await stableId("automation-message", event.id, automation.id, String(index));
+  const saved = await commitWrites(projectId, accessToken, [
     {
-      update: { name: documentName(projectId, `workspaces/${event.workspaceId}/notifications/${notificationId}`), fields: {
-        recipientId: stringValue(recipientId),
-        title: stringValue(title),
-        body: stringValue(detail),
-        status: stringValue("unread"),
-        eventId: stringValue(event.id),
-        eventType: stringValue(event.type),
-        contactId: stringValue(event.contactId),
-        conversationId: stringValue(event.conversationId || ""),
+      update: { name: documentName(projectId, `${base}/conversations/${event.conversationId}/messages/${messageId}`), fields: {
+        body: stringValue(message),
+        senderType: stringValue("agent"),
+        senderName: stringValue("Automation"),
+        provider: stringValue(provider),
+        channel: stringValue(event.channel),
+        automation: booleanValue(true),
         automationId: stringValue(automation.id),
-        automationName: stringValue(automation.name),
-        createdAt: timestampValue(now),
-        updatedAt: timestampValue(now)
+        sentAt: timestampValue(now)
       } },
       currentDocument: { exists: false }
     },
     {
-      update: { name: documentName(projectId, `workspaces/${event.workspaceId}/automationRuns/${runId}`), fields: runFields(event, automation, "team notification", "succeeded", "") },
-      currentDocument: { exists: false }
+      update: { name: documentName(projectId, `${base}/conversations/${event.conversationId}`), fields: { preview: stringValue(message.slice(0, 180)) } },
+      updateMask: { fieldPaths: ["preview"] },
+      updateTransforms: [{ fieldPath: "lastMessageAt", setToServerValue: "REQUEST_TIME" }, { fieldPath: "updatedAt", setToServerValue: "REQUEST_TIME" }],
+      currentDocument: { exists: true }
     }
-  ], true);
-  if (accepted || await getDocument(projectId, accessToken, `workspaces/${event.workspaceId}/automationRuns/${runId}`)) return;
-  await recordBuiltInFailure(projectId, accessToken, event, automation, "team notification", "The notification could not be created");
+  ]).catch(() => false);
+  return saved || provider !== "website" ? done("Sent") : failed("The message could not be saved");
 }
-async function recordN8nRun(projectId, accessToken, event, status, automationIds, responseStatus, error) {
+function bytesToHex4(value) {
+  return [...value].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+function eventPayload(event) {
+  return {
+    id: event.id,
+    event: event.type,
+    source: "ORIN AI",
+    workspace_id: event.workspaceId,
+    occurred_at: event.occurredAt,
+    channel: event.channel,
+    contact: { id: event.contactId, name: event.contactName },
+    conversation: event.conversationId ? { id: event.conversationId, preview: event.preview || "" } : null,
+    data: event.body ? { message: event.body } : {}
+  };
+}
+async function signedHeaders(event, secret2, body) {
+  const key = await crypto.subtle.importKey("raw", encoder12.encode(secret2), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = bytesToHex4(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder12.encode(body))));
+  return { "Content-Type": "application/json", "User-Agent": "ORIN-AI-Automation/1.0", "X-ORIN-Event": event.type, "X-ORIN-Delivery": event.id, "X-ORIN-Signature-256": `sha256=${signature}` };
+}
+async function postN8n(event, context, automationIds) {
+  if (!context.n8nHealthy) return { ok: false, status: 0, error: "n8n connection is not healthy" };
+  const body = JSON.stringify({ ...eventPayload(event), automation_ids: automationIds });
+  try {
+    const response = await fetch(context.n8nWebhookUrl, {
+      method: "POST",
+      headers: await signedHeaders(event, context.n8nSigningSecret, body),
+      body,
+      redirect: "error",
+      signal: AbortSignal.timeout(5e3)
+    });
+    return { ok: response.ok, status: response.status, error: response.ok ? "" : `n8n returned HTTP ${response.status}` };
+  } catch (cause) {
+    return { ok: false, status: 0, error: cause instanceof Error && cause.name === "TimeoutError" ? "n8n timed out" : "n8n delivery failed" };
+  }
+}
+async function deliverN8n(projectId, accessToken, event, context, automationIds) {
+  const result = await postN8n(event, context, automationIds);
   const runId = await stableId("automation-run", event.id, "n8n");
   await commitWrites(projectId, accessToken, [{
     update: { name: documentName(projectId, `workspaces/${event.workspaceId}/automationRuns/${runId}`), fields: {
       eventId: stringValue(event.id),
       eventType: stringValue(event.type),
       destination: stringValue("n8n"),
-      status: stringValue(status),
+      status: stringValue(result.ok ? "succeeded" : "failed"),
       automationIds: stringArrayValue(automationIds),
-      responseStatus: integerValue(responseStatus),
-      error: stringValue(error.slice(0, 240)),
+      responseStatus: integerValue(result.status),
+      error: stringValue(result.error.slice(0, 240)),
       occurredAt: timestampValue(event.occurredAt),
       updatedAt: timestampValue((/* @__PURE__ */ new Date()).toISOString())
     } }
   }]);
 }
-function bytesToHex4(value) {
-  return [...value].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-async function deliverN8n(projectId, accessToken, event, context, automationIds) {
-  if (!context.n8nHealthy) {
-    await recordN8nRun(projectId, accessToken, event, "failed", automationIds, 0, "n8n connection is not healthy");
-    return;
-  }
-  const body = JSON.stringify({
-    id: event.id,
-    event: event.type,
-    source: "ORIN AI",
-    workspace_id: event.workspaceId,
-    occurred_at: event.occurredAt,
-    channel: event.channel,
-    contact: { id: event.contactId, name: event.contactName },
-    conversation: event.conversationId ? { id: event.conversationId, preview: event.preview || "" } : null,
-    data: event.body ? { message: event.body } : {},
-    automation_ids: automationIds
-  });
-  const key = await crypto.subtle.importKey("raw", encoder12.encode(context.n8nSigningSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const signature = bytesToHex4(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder12.encode(body))));
-  try {
-    const response = await fetch(context.n8nWebhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "User-Agent": "ORIN-AI-Automation/1.0", "X-ORIN-Event": event.type, "X-ORIN-Delivery": event.id, "X-ORIN-Signature-256": `sha256=${signature}` },
-      body,
-      redirect: "error",
-      signal: AbortSignal.timeout(5e3)
-    });
-    await recordN8nRun(projectId, accessToken, event, response.ok ? "succeeded" : "failed", automationIds, response.status, response.ok ? "" : `n8n returned HTTP ${response.status}`);
-  } catch (cause) {
-    await recordN8nRun(projectId, accessToken, event, "failed", automationIds, 0, cause instanceof Error && cause.name === "TimeoutError" ? "n8n timed out" : "n8n delivery failed");
-  }
-}
-async function deliverVerifiedWebhook(projectId, accessToken, event, automation, context) {
-  if (!context.webhookHealthy) return recordBuiltInFailure(projectId, accessToken, event, automation, "verified webhook", "Verified webhook connection is not healthy");
-  const runId = await stableId("automation-run", event.id, automation.id);
-  const runPath = `workspaces/${event.workspaceId}/automationRuns/${runId}`;
-  const reserved = await commitWrites(projectId, accessToken, [{
-    update: { name: documentName(projectId, runPath), fields: {
-      ...runFields(event, automation, "verified webhook", "processing", ""),
-      responseStatus: integerValue(0)
-    } },
-    currentDocument: { exists: false }
-  }], true);
-  if (!reserved) return;
-  const body = JSON.stringify({
-    id: event.id,
-    event: event.type,
-    source: "ORIN AI",
-    workspace_id: event.workspaceId,
-    occurred_at: event.occurredAt,
-    channel: event.channel,
-    contact: { id: event.contactId, name: event.contactName },
-    conversation: event.conversationId ? { id: event.conversationId, preview: event.preview || "" } : null,
-    data: event.body ? { message: event.body } : {},
-    automation: { id: automation.id, name: automation.name }
-  });
+async function postVerifiedWebhook(event, automation, context) {
+  if (!context.webhookHealthy) return failed("Verified webhook connection is not healthy");
+  const body = JSON.stringify({ ...eventPayload(event), automation: { id: automation.id, name: automation.name } });
   try {
     const resolved = await assertPublicWebhookHost(context.webhookHostname);
-    const key = await crypto.subtle.importKey("raw", encoder12.encode(context.webhookSigningSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-    const signature = bytesToHex4(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder12.encode(body))));
     const response = await (context.webhookTransport || postPinnedWebhook)({
       url: context.webhookUrl,
       hostname: context.webhookHostname,
       resolved,
-      headers: { "Content-Type": "application/json", "User-Agent": "ORIN-AI-Automation/1.0", "X-ORIN-Event": event.type, "X-ORIN-Delivery": event.id, "X-ORIN-Signature-256": `sha256=${signature}` },
+      headers: await signedHeaders(event, context.webhookSigningSecret, body),
       body,
       timeoutMs: 6e3,
       maxResponseBytes: 8192
     });
-    await commitWrites(projectId, accessToken, [{
-      update: { name: documentName(projectId, runPath), fields: {
-        ...runFields(event, automation, "verified webhook", response.ok ? "succeeded" : "failed", response.ok ? "" : `Webhook returned HTTP ${response.status}`),
-        responseStatus: integerValue(response.status)
-      } }
-    }]);
+    return response.ok ? done(`HTTP ${response.status}`) : failed(`Webhook returned HTTP ${response.status}`);
   } catch (cause) {
-    const error = cause instanceof Error && cause.message === "WEBHOOK_URL_PRIVATE" ? "Webhook hostname resolved to a private address" : cause instanceof Error && cause.name === "TimeoutError" ? "Webhook timed out" : "Webhook delivery failed";
-    await commitWrites(projectId, accessToken, [{
-      update: { name: documentName(projectId, runPath), fields: {
-        ...runFields(event, automation, "verified webhook", "failed", error),
-        responseStatus: integerValue(0)
-      } }
-    }]);
+    return failed(cause instanceof Error && cause.message === "WEBHOOK_URL_PRIVATE" ? "Webhook hostname resolved to a private address" : cause instanceof Error && cause.name === "TimeoutError" ? "Webhook timed out" : "Webhook delivery failed");
   }
+}
+async function runStep(projectId, accessToken, event, automation, context, index) {
+  const { kind, config } = automation.steps[index];
+  if (kind === "Add a contact tag") return addContactTag(projectId, accessToken, event, config);
+  if (kind === "Create a follow-up task") return createFollowUpTask(projectId, accessToken, event, automation, index);
+  if (kind === "Notify a team member") return notifyTeamMember(projectId, accessToken, event, automation, index);
+  if (kind === "Call a verified webhook") return postVerifiedWebhook(event, automation, context);
+  if (kind === "Only continue if") return checkCondition(projectId, accessToken, event, config);
+  if (kind === "Set contact stage") return setContactStage(projectId, accessToken, event, config);
+  if (kind === "Send a message to the customer") return sendCustomerMessage(projectId, accessToken, event, automation, index);
+  if (kind === "Send to n8n") {
+    const result = await postN8n(event, context, [automation.id]);
+    return result.ok ? done(`HTTP ${result.status}`) : failed(result.error);
+  }
+  return failed("This step is not available");
+}
+async function saveRun(projectId, accessToken, event, automation, status, results, extra = {}, isNew = false) {
+  const runId = await stableId("automation-run", event.id, automation.id);
+  return commitWrites(projectId, accessToken, [{
+    update: { name: documentName(projectId, `workspaces/${event.workspaceId}/automationRuns/${runId}`), fields: {
+      eventId: stringValue(event.id),
+      eventType: stringValue(event.type),
+      status: stringValue(status),
+      automationId: stringValue(automation.id),
+      automationName: stringValue(automation.name),
+      automationIds: stringArrayValue([automation.id]),
+      action: stringValue(automation.steps.map((step) => step.kind).join(", ").slice(0, 240)),
+      error: stringValue((results.find((result) => result.status === "failed")?.detail || "").slice(0, 240)),
+      contactId: stringValue(event.contactId),
+      contactName: stringValue(event.contactName || "Customer"),
+      channel: stringValue(event.channel),
+      conversationId: stringValue(event.conversationId || ""),
+      preview: stringValue(cleanText5(event.preview, 180)),
+      body: stringValue(cleanText5(event.body, 1200)),
+      steps: { arrayValue: { values: results.map((result) => ({ mapValue: { fields: { kind: stringValue(result.kind), status: stringValue(result.status), detail: stringValue(result.detail.slice(0, 240)) } } })) } },
+      occurredAt: timestampValue(event.occurredAt),
+      updatedAt: timestampValue((/* @__PURE__ */ new Date()).toISOString()),
+      ...extra
+    } },
+    ...isNew ? { currentDocument: { exists: false } } : {}
+  }], true);
+}
+async function runSteps(projectId, accessToken, event, automation, context, from = 0, results = []) {
+  if (from === 0 && !await saveRun(projectId, accessToken, event, automation, "processing", results, {}, true)) return;
+  for (let index = from; index < automation.steps.length; index += 1) {
+    const step = automation.steps[index];
+    if (step.kind === "Wait") {
+      const delay = normalizeFollowUpDelay(configNumber(step.config, "delayMinutes"));
+      const resumeAt = new Date(Date.now() + delay * 6e4).toISOString();
+      const scheduled = Boolean(delay) && await putScheduledJob(projectId, accessToken, "automation", event.workspaceId, await stableId("automation-run", event.id, automation.id), resumeAt).then(() => true, () => false);
+      if (scheduled) {
+        results.push({ kind: step.kind, status: "waiting", detail: resumeAt });
+        await saveRun(projectId, accessToken, event, automation, "waiting", results, { nextStep: integerValue(index + 1), resumeAt: timestampValue(resumeAt) });
+        return;
+      }
+      results.push({ kind: step.kind, ...failed(delay ? "Waiting needs the ORIN scheduler, which is not switched on" : "Wait time is not set") });
+      break;
+    }
+    const outcome = await runStep(projectId, accessToken, event, automation, context, index).catch(() => failed("This step could not be completed"));
+    results.push({ kind: step.kind, ...outcome });
+    if (outcome.status === "failed") break;
+    if (outcome.status === "skipped") {
+      automation.steps.slice(index + 1).forEach((later) => results.push({ kind: later.kind, ...skipped(`Skipped by the condition in step ${index + 1}`) }));
+      break;
+    }
+  }
+  await saveRun(projectId, accessToken, event, automation, results.some((result) => result.status === "failed") ? "failed" : "succeeded", results);
 }
 async function deliverAutomationEvent(projectId, accessToken, event, contextPromise) {
   const context = await (contextPromise || loadAutomationContext(projectId, accessToken, event.workspaceId));
   const labels = automationTriggerLabels(event.type);
-  const matches = context.automations.filter((automation) => labels.includes(automation.trigger));
-  const builtIns = matches.flatMap((automation) => {
-    if (automation.action === "Add a contact tag") return [addContactTag(projectId, accessToken, event, automation).catch(() => recordBuiltInFailure(projectId, accessToken, event, automation, "contact", "Contact tag action could not be completed"))];
-    if (automation.action === "Create a follow-up task") return [createFollowUpTask(projectId, accessToken, event, automation).catch(() => recordBuiltInFailure(projectId, accessToken, event, automation, "follow-up tasks", "Follow-up task could not be created"))];
-    if (automation.action === "Notify a team member") return [notifyTeamMember(projectId, accessToken, event, automation).catch(() => recordBuiltInFailure(projectId, accessToken, event, automation, "team notification", "Team notification could not be created"))];
-    if (automation.action === "Call a verified webhook") return [deliverVerifiedWebhook(projectId, accessToken, event, automation, context).catch(() => recordBuiltInFailure(projectId, accessToken, event, automation, "verified webhook", "Webhook delivery could not be completed"))];
-    return [];
-  });
-  const n8nAutomationIds = matches.filter((automation) => automation.action === "Send to n8n").map((automation) => automation.id);
+  const matches = context.automations.filter((automation) => labels.includes(automation.trigger) && (event.type !== "message.received" || messageHasKeyword(event.body || "", automation.keywords)));
+  const n8nOnly = (automation) => automation.steps.length === 1 && automation.steps[0].kind === "Send to n8n";
+  const n8nAutomationIds = matches.filter(n8nOnly).map((automation) => automation.id);
   const n8nSubscribed = context.desiredChannels.some((channel) => labels.includes(channel)) || n8nAutomationIds.length > 0;
   await Promise.allSettled([
-    ...builtIns,
+    ...matches.filter((automation) => !n8nOnly(automation)).map((automation) => runSteps(projectId, accessToken, event, automation, context)),
     ...n8nSubscribed ? [deliverN8n(projectId, accessToken, event, context, n8nAutomationIds)] : []
   ]);
 }

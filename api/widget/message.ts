@@ -1,7 +1,7 @@
 import { waitUntil } from '@vercel/functions';
 import { generateRoutedAgentReply } from '../../server/ai-router.js';
 import { loadLazadaCredential, sendLazadaText } from '../../server/lazada-client.js';
-import { deliverAutomationEvent } from '../../server/n8n-delivery.js';
+import { deliverAutomationEvent, loadAutomationContext } from '../../server/n8n-delivery.js';
 import { loadShopeeCredential, sendShopeeText } from '../../server/shopee-client.js';
 import {
   fetchWithTransientRetry,
@@ -712,10 +712,11 @@ async function syncWidgetReplies(body: MessageBody) {
   const cursor = new Date().toISOString();
   const documents = await listDocuments(projectId, accessToken, `workspaces/${workspaceId}/conversations/${conversationId}/messages`, 100);
   const messages = documents
-    .filter((document) => fieldString(document, 'senderType') === 'team')
+    .filter((document) => fieldString(document, 'senderType') === 'team' || fieldBoolean(document, 'automation'))
     .map((document) => ({
       id: documentId(document),
-      role: 'team',
+      // A message an automation sent shows under the assistant's name, like any other reply from ORIN.
+      role: fieldBoolean(document, 'automation') ? 'agent' : 'team',
       body: fieldString(document, 'body'),
       senderName: fieldString(document, 'senderName') || 'Team',
       sentAt: document.fields?.sentAt?.timestampValue || '',
@@ -1829,16 +1830,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       generateReply(projectId, accessToken, workspaceId, agentId, agent, config, history as Array<{ role: 'assistant' | 'user'; content: string }>, message, conversationId),
     ]);
     const agentWrite = await persistAgentReply(projectId, accessToken, workspaceId, conversationId, contactId, replyMessageId, eventId, fieldString(agent, 'name') || 'ORIN AI', result, customerAt);
-    const automationTasks = [
-      ...(customerWrite.started ? [deliverAutomationEvent(projectId, accessToken, {
-        id: await stableId('website-conversation-started', conversationId),
-        type: 'conversation.started', workspaceId, channel: 'Website', contactId, contactName: 'Website visitor', conversationId, occurredAt: customerAt, preview: message.slice(0, 180), body: message,
-      })] : []),
-      ...(agentWrite.escalated ? [deliverAutomationEvent(projectId, accessToken, {
-        id: await stableId('website-escalation', conversationId),
-        type: 'conversation.escalated', workspaceId, channel: 'Website', contactId, contactName: 'Website visitor', conversationId, occurredAt: agentWrite.occurredAt, preview: result.reply.slice(0, 180), body: message,
-      })] : []),
+    const customerEvent = { workspaceId, channel: 'Website', contactId, contactName: 'Website visitor', conversationId, occurredAt: customerAt, preview: message.slice(0, 180), body: message };
+    const automationEvents = [
+      ...(customerWrite.started ? [{ ...customerEvent, id: await stableId('website-conversation-started', conversationId), type: 'conversation.started' as const }] : []),
+      // Every accepted customer message is offered to the keyword automations.
+      ...(customerWrite.accepted ? [{ ...customerEvent, id: await stableId('website-message-received', eventId), type: 'message.received' as const }] : []),
+      ...(agentWrite.escalated ? [{ ...customerEvent, id: await stableId('website-escalation', conversationId), type: 'conversation.escalated' as const, occurredAt: agentWrite.occurredAt, preview: result.reply.slice(0, 180) }] : []),
     ];
+    const automationContext = automationEvents.length ? loadAutomationContext(projectId, accessToken, workspaceId) : undefined;
+    const automationTasks = automationEvents.map((event) => deliverAutomationEvent(projectId, accessToken, event, automationContext));
     if (automationTasks.length) waitUntil(Promise.allSettled(automationTasks).then(() => undefined));
     return res.status(200).json({ ok: true, reply: result.reply, handoff: result.needs_handoff, conversationId, cursor: new Date(session.issuedAt).toISOString() });
   } catch (cause) {

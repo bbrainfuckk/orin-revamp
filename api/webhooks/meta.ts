@@ -168,7 +168,7 @@ export type NormalizedProviderEvent = {
 };
 
 type RoutedEvent = NormalizedProviderEvent & { workspaceId: string; accountName?: string; accountAvatarUrl?: string };
-type TriggerEvent = Omit<RoutedEvent, 'type'> & { type: 'conversation.started' | 'lead.captured' };
+type TriggerEvent = Omit<RoutedEvent, 'type'> & { type: 'conversation.started' | 'lead.captured' | 'message.received' };
 
 type AgentReply = { reply: string; needs_handoff: boolean; reason: string };
 type CerebrasResponse = { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string } };
@@ -2078,6 +2078,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         const result = await persistMessage(projectId, accessToken, routed);
         healthyConnections.set(`${event.provider}:${workspaceId}`, event.provider);
         if (result.accepted) autoReplyEvents.push(routed);
+        // Every accepted customer message is offered to the keyword automations, under its own event id.
+        if (result.accepted) triggered.push({ ...routed, id: await stableId('message-received', routed.id), type: 'message.received' });
         if (result.started) triggered.push({ ...routed, type: 'conversation.started' });
       } else {
         const accepted = await persistLead(projectId, accessToken, routed);

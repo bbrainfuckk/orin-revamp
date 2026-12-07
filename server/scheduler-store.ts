@@ -10,12 +10,13 @@ import {
   type FirestoreDocument,
 } from './server-data.js';
 
-export type ScheduledJobKind = 'social' | 'followup';
+export type ScheduledJobKind = 'social' | 'followup' | 'automation';
 export type ScheduledJob = { id: string; workspaceId: string; jobId: string; scheduledAt: string };
 
 const collections: Record<ScheduledJobKind, string> = {
   social: 'socialScheduleJobs',
   followup: 'followUpScheduleJobs',
+  automation: 'automationScheduleJobs',
 };
 
 function validId(value: string, maximum = 200) {

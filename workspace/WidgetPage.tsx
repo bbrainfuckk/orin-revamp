@@ -76,7 +76,7 @@ export function WidgetPage() {
         if (!active || !response.ok) return;
         if (payload.cursor) syncCursorRef.current = payload.cursor;
         const incoming = Array.isArray(payload.messages) ? payload.messages.flatMap((message) => (
-          message.id && message.body ? [{ id: message.id, role: 'team' as const, body: message.body, senderName: message.senderName || 'Team' }] : []
+          message.id && message.body ? [{ id: message.id, role: message.role === 'agent' ? 'agent' as const : 'team' as const, body: message.body, senderName: message.senderName || 'Team' }] : []
         )) : [];
         if (incoming.length) setMessages((current) => {
           const known = new Set(current.map((message) => message.id));

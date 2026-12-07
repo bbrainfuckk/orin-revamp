@@ -119,13 +119,14 @@ export async function scheduleAgentFollowUp(input: {
   }
 }
 
-async function providerCredential(projectId: string, accessToken: string, route: FollowUpRoute) {
+async function providerCredential(projectId: string, accessToken: string, route: Pick<FollowUpRoute, 'workspaceId' | 'provider'>) {
   const vault = await getDocument(projectId, accessToken, `workspaces/${route.workspaceId}/connectorVault/${route.provider}`);
   if (!vault) throw new Error('FOLLOWUP_CONNECTION_MISSING');
   return decryptJson<MetaCredential | WhatsAppCredential>(fieldString(vault, 'ciphertext'), fieldString(vault, 'iv'), process.env.CONNECTOR_ENCRYPTION_KEY || '');
 }
 
-async function deliverFollowUp(projectId: string, accessToken: string, route: FollowUpRoute) {
+// Sends one text on Messenger, Instagram or WhatsApp. Automations use it for their own messages too.
+export async function deliverFollowUp(projectId: string, accessToken: string, route: Pick<FollowUpRoute, 'workspaceId' | 'provider' | 'channel' | 'providerAccountId' | 'providerUserId' | 'message'>) {
   const credential = await providerCredential(projectId, accessToken, route);
   let token = '';
   let url = '';

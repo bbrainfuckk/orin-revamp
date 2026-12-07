@@ -9,6 +9,7 @@ import {
   type AiProviderId,
 } from '../../server/ai-router.js';
 import { runScheduledFollowUp, runScheduledFollowUpSweep } from '../../server/followup-dispatch.js';
+import { runAutomationSweep } from '../../server/n8n-delivery.js';
 import { deleteKnowledgeSource, importPublicKnowledgeUrl, listKnowledgeSources, upsertKnowledgeSource } from '../../server/knowledge-import.js';
 import { fieldInteger, fieldString, getDocument, googleAccessToken, verifyFirebaseAccount } from '../../server/server-data.js';
 import { authorizeOrinApiKey } from '../../server/orin-api-auth.js';
@@ -59,7 +60,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return res.status(200).json(await runScheduledFollowUp(req));
     }
     if (req.method === 'POST' && queryValue(req.query?.action) === 'sweep') {
-      return res.status(200).json(await runScheduledFollowUpSweep(req));
+      // The same once-a-minute call also resumes automation runs whose Wait step has ended.
+      const [followUps, automations] = await Promise.all([runScheduledFollowUpSweep(req), runAutomationSweep(req).catch(() => ({ ok: false, checked: 0, deferred: 0 }))]);
+      return res.status(200).json({ ...followUps, automations });
     }
     if (req.method === 'GET') {
       let workspaceId = clean(queryValue(req.query?.workspaceId), 200);
