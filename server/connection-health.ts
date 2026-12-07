@@ -1,7 +1,8 @@
 import {
-  commitWrites, decryptJson, documentName, fieldString, getDocument, googleAccessToken, listDocuments,
-  requireWorkspaceRole, stringValue, timestampValue, verifyFirebaseAccount, type FirestoreDocument, type ServerRequest,
+  booleanValue, commitWrites, decryptJson, documentName, fieldBoolean, fieldString, getDocument, googleAccessToken, listDocuments,
+  requireWorkspaceRole, stableId, stringValue, timestampValue, verifyFirebaseAccount, type FirestoreDocument, type ServerRequest,
 } from './server-data.js';
+import { denoSchedulerReadiness } from './scheduler-store.js';
 import { aiProviderIds, probeAiCredential, validateAiProviderCredential, type AiProviderId } from './ai-router.js';
 import { credentialFor as socialCredentialFor, xAuthorization } from './social-dispatch.js';
 import { socialProviders, type SocialProvider } from './social-core.js';
@@ -9,7 +10,7 @@ import { socialProviders, type SocialProvider } from './social-core.js';
 // "Connected" is only true on the day a connector is set up. This asks each service one read-only
 // question with the saved sign-in, so an expired login, a deleted account or an empty balance shows up.
 type Credential = Record<string, string>;
-export type ConnectionCheck = { id: string; name: string; state: 'working' | 'failing' | 'unknown' | 'skipped'; note: string };
+export type ConnectionCheck = { id: string; name: string; was: string; state: 'working' | 'failing' | 'unknown' | 'skipped'; note: string };
 
 const notes: Record<string, string> = {
   REJECTED: 'The saved sign-in or key was rejected. Connect it again.',
@@ -132,7 +133,7 @@ export async function checkConnections(projectId: string, accessToken: string, w
   const now = new Date().toISOString();
   const connected = connections.filter((connection) => fieldString(connection, 'status') === 'connected');
   const results: ConnectionCheck[] = await Promise.all(connected.map(async (connection) => {
-    const base = { id: connection.name?.split('/').pop() || '', name: fieldString(connection, 'displayName') || fieldString(connection, 'provider') };
+    const base = { id: connection.name?.split('/').pop() || '', name: fieldString(connection, 'displayName') || fieldString(connection, 'provider'), was: fieldString(connection, 'health') };
     try {
       return await checkOne(projectId, accessToken, workspaceId, connection, agents)
         ? { ...base, state: 'working' as const, note: '' }
@@ -146,8 +147,7 @@ export async function checkConnections(projectId: string, accessToken: string, w
   // Only a clear answer is saved. A service that did not reply leaves the connection as it was.
   const writes = results.flatMap((result) => {
     if (result.state !== 'working' && result.state !== 'failing') return [];
-    const current = fieldString(connected.find((connection) => connection.name?.endsWith(`/${result.id}`)) || null, 'health');
-    const health = result.state === 'failing' ? 'failing' : current === 'failing' || !current ? 'healthy' : current;
+    const health = result.state === 'failing' ? 'failing' : result.was === 'failing' || !result.was ? 'healthy' : result.was;
     return [{
       update: { name: documentName(projectId, `workspaces/${workspaceId}/connections/${result.id}`), fields: { health: stringValue(health), healthNote: stringValue(result.note), healthCheckedAt: timestampValue(now) } },
       updateMask: { fieldPaths: ['health', 'healthNote', 'healthCheckedAt'] },
@@ -156,6 +156,54 @@ export async function checkConnections(projectId: string, accessToken: string, w
   });
   if (writes.length) await commitWrites(projectId, accessToken, writes);
   return { checkedAt: now, results };
+}
+
+// The scheduler calls this every minute. Once a day (the day turns at 8 AM Manila) it tests every workspace's
+// connections, a few workspaces per call, and puts a notification in the owner's bell when one has stopped
+// working, so a dead sign-in is found by ORIN and not by a customer. Tests the first 300 workspaces.
+let finishedDay = '';
+export async function runDailyConnectionCheck(budgetMs = 25_000, now = new Date()) {
+  const day = now.toISOString().slice(0, 10);
+  if (finishedDay === day) return { checked: 0 };
+  const startedAt = Date.now();
+  const { projectId, accessToken } = await googleAccessToken();
+  const state = await getDocument(projectId, accessToken, 'schedulerState/connectionCheck');
+  const today = fieldString(state, 'day') === day;
+  if (today && fieldBoolean(state, 'done')) { finishedDay = day; return { checked: 0 }; }
+  const idOf = (workspace: FirestoreDocument) => workspace.name?.split('/').pop() || '';
+  let after = today ? fieldString(state, 'after') : '';
+  const pending = (await listDocuments(projectId, accessToken, 'workspaces', 300)).filter((workspace) => idOf(workspace) > after).sort((left, right) => idOf(left) < idOf(right) ? -1 : 1);
+  let checked = 0;
+  for (const workspace of pending) {
+    if (Date.now() - startedAt > budgetMs) break;
+    const workspaceId = idOf(workspace);
+    const recipientId = fieldString(workspace, 'ownerId');
+    const run = await checkConnections(projectId, accessToken, workspaceId).catch(() => null);
+    for (const result of run?.results || []) {
+      if (result.state !== 'failing' || result.was === 'failing' || !recipientId) continue;
+      const stamp = timestampValue(now.toISOString());
+      await commitWrites(projectId, accessToken, [{
+        update: { name: documentName(projectId, `workspaces/${workspaceId}/notifications/${await stableId('connection-alert', workspaceId, result.id, day)}`), fields: {
+          recipientId: stringValue(recipientId), title: stringValue(`${result.name} stopped working`), body: stringValue(result.note.slice(0, 240)),
+          status: stringValue('unread'), eventType: stringValue('connection.failing'), createdAt: stamp, updatedAt: stamp,
+        } },
+        currentDocument: { exists: false },
+      }], true).catch(() => false);
+    }
+    after = workspaceId;
+    checked += 1;
+  }
+  const done = checked === pending.length;
+  await commitWrites(projectId, accessToken, [{ update: { name: documentName(projectId, 'schedulerState/connectionCheck'), fields: { day: stringValue(day), after: stringValue(after), done: booleanValue(done), updatedAt: timestampValue(now.toISOString()) } } }]);
+  if (done) finishedDay = day;
+  return { checked };
+}
+
+// What an uptime monitor reads at /api/health: the database answers and the once-a-minute scheduler is still calling.
+export async function siteStatus() {
+  const { projectId, accessToken } = await googleAccessToken();
+  const scheduler = await denoSchedulerReadiness(projectId, accessToken);
+  return { ok: scheduler.ready, scheduler: scheduler.ready ? 'running' : scheduler.reason, checkedAt: new Date().toISOString() };
 }
 
 export async function handleConnectionHealth(req: ServerRequest & { method?: string; body?: unknown }) {

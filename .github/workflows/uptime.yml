@@ -1,0 +1,23 @@
+# Free uptime monitor (GitHub Actions costs nothing on a public repository).
+# Every 15 minutes it asks ORIN whether the site, its database and its once-a-minute scheduler are up.
+# When three tries in a row fail, the run fails and GitHub emails the repository owner.
+name: Uptime
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ask ORIN for its status
+        run: |
+          for try in 1 2 3; do
+            code=$(curl -s -o status.json -w '%{http_code}' --max-time 20 https://orin.idra-ai.com/api/health || true)
+            echo "try $try: HTTP $code $(head -c 300 status.json 2>/dev/null)"
+            [ "$code" = "200" ] && exit 0
+            sleep 30
+          done
+          exit 1

@@ -80,6 +80,10 @@
       "destination": "/api/integrations/shopify?action=check&provider=health"
     },
     {
+      "source": "/api/health",
+      "destination": "/api/integrations/shopify?action=status&provider=health"
+    },
+    {
       "source": "/api/orin/v1/:action",
       "destination": "/api/integrations/shopify?action=:action&provider=orin"
     },

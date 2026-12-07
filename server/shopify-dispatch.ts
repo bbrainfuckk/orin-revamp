@@ -12,7 +12,7 @@ import { handleSocial } from './social-dispatch';
 import { handleCommunications } from './communications-dispatch';
 import { handleCommerce } from './commerce';
 import { handleOrinApi } from './orin-api';
-import { handleConnectionHealth } from './connection-health';
+import { handleConnectionHealth, runDailyConnectionCheck, siteStatus } from './connection-health';
 
 type ApiRequest = {
   method?: string;
@@ -75,6 +75,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
   if (provider === 'health') {
     // Tests every connected service with its saved sign-in and says which ones still work.
+    if (req.method === 'GET') {
+      // Public and holds nothing private. The short cache keeps a flood of calls away from the database.
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=30');
+      const status = await siteStatus().catch(() => ({ ok: false, scheduler: 'storage_unavailable', checkedAt: new Date().toISOString() }));
+      return res.status(status.ok ? 200 : 503).json(status);
+    }
     res.setHeader('Cache-Control', 'no-store');
     try { return res.status(200).json(await handleConnectionHealth(req)); }
     catch (cause) {
@@ -111,7 +117,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
   if (provider === 'social') {
     res.setHeader('Cache-Control', 'no-store');
-    try { return res.status(200).json(await handleSocial(req, action)); }
+    try {
+      const startedAt = Date.now();
+      const result = await handleSocial(req, action);
+      // The scheduler's once-a-minute call (its secret was checked just above) also runs the daily connection test,
+      // unless sending the due posts already used up most of this call's time.
+      if (action === 'sweep' && Date.now() - startedAt < 20_000) await runDailyConnectionCheck().catch(() => undefined);
+      return res.status(200).json(result);
+    }
     catch (cause) {
       const error = cause instanceof Error ? cause.message : 'SOCIAL_REQUEST_FAILED';
       const status = error === 'UNAUTHENTICATED' ? 401 : error === 'FORBIDDEN' ? 403 : error === 'METHOD_NOT_ALLOWED' ? 405 : error.includes('PROVIDER_') || error.includes('MEDIA_') ? 422 : 400;

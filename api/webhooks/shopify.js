@@ -76,6 +76,9 @@ var require_headers = __commonJS({
     function getHeader(headers, key) {
       return headers.get(key) ?? void 0;
     }
+    function hasRequestHeaders(input) {
+      return "headers" in input && typeof input.headers?.get === "function";
+    }
     function getHeaderWithDecode(request, key) {
       const header = getHeader(request.headers, key);
       return header ? decodeURIComponent(header) : void 0;
@@ -89,7 +92,7 @@ var require_headers = __commonJS({
       );
     }
     function ipAddress2(input) {
-      const headers = "headers" in input ? input.headers : input;
+      const headers = hasRequestHeaders(input) ? input.headers : input;
       return getHeader(headers, IP_HEADER_NAME);
     }
     function getRegionFromRequestId(requestId) {
@@ -315,6 +318,47 @@ var require_get_context = __commonJS({
   }
 });
 
+// node_modules/@vercel/functions/deadline.js
+var require_deadline = __commonJS({
+  "node_modules/@vercel/functions/deadline.js"(exports, module) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var deadline_exports = {};
+    __export(deadline_exports, {
+      getDeadline: () => getDeadline2
+    });
+    module.exports = __toCommonJS(deadline_exports);
+    var import_get_context = require_get_context();
+    function getDeadline2() {
+      const deadline = (0, import_get_context.getContext)().deadline;
+      if (deadline === void 0) {
+        return void 0;
+      }
+      const date = new Date(deadline);
+      if (isNaN(date.getTime())) {
+        return void 0;
+      }
+      return date;
+    }
+  }
+});
+
 // node_modules/@vercel/functions/wait-until.js
 var require_wait_until = __commonJS({
   "node_modules/@vercel/functions/wait-until.js"(exports, module) {
@@ -350,6 +394,40 @@ var require_wait_until = __commonJS({
       }
       return (0, import_get_context.getContext)().waitUntil?.(promise);
     };
+  }
+});
+
+// node_modules/@vercel/functions/metric.js
+var require_metric = __commonJS({
+  "node_modules/@vercel/functions/metric.js"(exports, module) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var metric_exports = {};
+    __export(metric_exports, {
+      metric: () => metric2
+    });
+    module.exports = __toCommonJS(metric_exports);
+    var RUSTY_RUNTIME_IPC_SYMBOL = /* @__PURE__ */ Symbol.for("@vercel/rusty-runtime-ipc");
+    function metric2(name, value, tags) {
+      const ipc = globalThis[RUSTY_RUNTIME_IPC_SYMBOL];
+      ipc?.sendMetric?.(name, value, tags);
+    }
   }
 });
 
@@ -848,6 +926,7 @@ var require_db_connections = __commonJS({
     });
     module.exports = __toCommonJS(db_connections_exports);
     var import_get_context = require_get_context();
+    var import_deadline = require_deadline();
     var DEBUG = !!process.env.DEBUG;
     function getIdleTimeout(dbPool) {
       if ("options" in dbPool && dbPool.options) {
@@ -883,7 +962,6 @@ var require_db_connections = __commonJS({
     var idleTimeout = null;
     var idleTimeoutResolve = () => {
     };
-    var bootTime = Date.now();
     var maximumDuration = 15 * 60 * 1e3 - 1e3;
     function waitUntilIdleTimeout(dbPool) {
       if (!process.env.VERCEL_URL || // This is not set during builds where we don't need to wait for idle connections using the mechanism
@@ -897,9 +975,11 @@ var require_db_connections = __commonJS({
       const promise = new Promise((resolve) => {
         idleTimeoutResolve = resolve;
       });
+      const deadline = (0, import_deadline.getDeadline)();
+      const remainingDuration = deadline ? deadline.getTime() - Date.now() - 1e3 : maximumDuration;
       const waitTime = Math.min(
         getIdleTimeout(dbPool) + 100,
-        Math.max(100, maximumDuration - (Date.now() - bootTime))
+        Math.max(100, remainingDuration)
       );
       idleTimeout = setTimeout(() => {
         idleTimeoutResolve?.();
@@ -1088,7 +1168,8 @@ var require_websocket = __commonJS({
     var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
     var websocket_exports = {};
     __export(websocket_exports, {
-      experimental_upgradeWebSocket: () => experimental_upgradeWebSocket2
+      experimental_upgradeWebSocket: () => experimental_upgradeWebSocket2,
+      upgradeWebSocket: () => upgradeWebSocket2
     });
     module.exports = __toCommonJS(websocket_exports);
     var import_get_context = require_get_context();
@@ -1099,15 +1180,15 @@ var require_websocket = __commonJS({
         return ws.WebSocketServer;
       } catch {
         throw new Error(
-          'The "ws" package is required for experimental_upgradeWebSocket(). Install it with: npm install ws'
+          'The "ws" package is required for upgradeWebSocket(). Install it with: npm install ws'
         );
       }
     }
-    async function experimental_upgradeWebSocket2(handler5, options = {}) {
+    async function upgradeWebSocket2(handler5, options = {}) {
       const ctx = (0, import_get_context.getContext)();
       if (typeof ctx.upgradeWebSocket !== "function") {
         throw new Error(
-          "experimental_upgradeWebSocket is not available in the current runtime environment. This feature requires a Vercel runtime that supports WebSocket upgrades."
+          "upgradeWebSocket is not available in the current runtime environment. This feature requires a Vercel runtime that supports WebSocket upgrades."
         );
       }
       const WebSocketServer = await loadWebSocketServer();
@@ -1155,6 +1236,7 @@ var require_websocket = __commonJS({
       }
       return new Response(null, { status: 204 });
     }
+    var experimental_upgradeWebSocket2 = upgradeWebSocket2;
   }
 });
 
@@ -1189,18 +1271,23 @@ var require_functions = __commonJS({
       experimental_upgradeWebSocket: () => import_websocket.experimental_upgradeWebSocket,
       geolocation: () => import_headers.geolocation,
       getCache: () => import_cache.getCache,
+      getDeadline: () => import_deadline.getDeadline,
       getEnv: () => import_get_env.getEnv,
       invalidateBySrcImage: () => import_purge.invalidateBySrcImage,
       invalidateByTag: () => import_purge.invalidateByTag,
       ipAddress: () => import_headers.ipAddress,
+      metric: () => import_metric.metric,
       next: () => import_middleware.next,
       rewrite: () => import_middleware.rewrite,
+      upgradeWebSocket: () => import_websocket.upgradeWebSocket,
       waitUntil: () => import_wait_until.waitUntil
     });
     module.exports = __toCommonJS(src_exports);
     var import_headers = require_headers();
     var import_get_env = require_get_env();
+    var import_deadline = require_deadline();
     var import_wait_until = require_wait_until();
+    var import_metric = require_metric();
     var import_middleware = require_middleware();
     var import_cache = require_cache();
     var import_db_connections = require_db_connections();

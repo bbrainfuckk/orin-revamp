@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import handler from '../server/shopify-dispatch.js';
-import { checkConnections } from '../server/connection-health.js';
+import { checkConnections, runDailyConnectionCheck, siteStatus } from '../server/connection-health.js';
 import { encryptJson } from '../server/server-data.js';
 
 // A stand-in database and stand-in services, so the connection test is checked without touching real accounts.
@@ -44,6 +44,11 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     if (rest === ':commit') {
       for (const write of JSON.parse(String(init?.body)).writes as Value[]) {
         const current = store.get(write.update.name);
+        if (!write.updateMask) {
+          if (current && write.currentDocument?.exists === false) return reply({ error: { status: 'ALREADY_EXISTS' } }, 409);
+          store.set(write.update.name, { name: write.update.name, fields: write.update.fields });
+          continue;
+        }
         if (!current) return reply({ error: { status: 'NOT_FOUND' } }, 404);
         for (const path of write.updateMask.fieldPaths) current.fields[path] = write.update.fields[path];
       }
@@ -138,5 +143,34 @@ const res = { setHeader: () => undefined, status: (code: number) => { status = c
 await handler({ method: 'POST', headers: {}, query: { provider: 'health', action: 'check' }, body: { workspaceId: workspace } }, res);
 assert.equal(status, 401);
 assert.equal(body.ok, false);
+
+// The daily run tests every workspace once, and tells the owner only about a connection that has just stopped working.
+store.set(`${root}workspaces/${workspace}`, { name: `${root}workspaces/${workspace}`, fields: { ownerId: text('owner_uid_1') } });
+const alerts = () => [...store.values()].filter((document) => document.name.includes('/notifications/'));
+Object.assign(world, { paymongo: 401 });
+const monday = new Date('2026-12-07T00:01:00.000Z');
+assert.deepEqual(await runDailyConnectionCheck(25_000, monday), { checked: 1 });
+assert.equal(alerts().length, 1);
+assert.equal(alerts()[0].fields.title.stringValue, 'paymongo stopped working');
+assert.equal(alerts()[0].fields.recipientId.stringValue, 'owner_uid_1');
+assert.equal(health('paymongo'), 'failing');
+// Later calls on the same day do nothing, and a connection that was already failing (X) raised no alert.
+assert.deepEqual(await runDailyConnectionCheck(25_000, monday), { checked: 0 });
+// The next day it runs again, and a connection that is still failing is not reported twice.
+assert.deepEqual(await runDailyConnectionCheck(25_000, new Date('2026-12-08T00:01:00.000Z')), { checked: 1 });
+assert.equal(alerts().length, 1);
+
+// The public status says the scheduler stopped when its last call is old, and running when it is fresh.
+process.env.ORIN_SCHEDULER_PROVIDER = 'deno';
+process.env.ORIN_SCHEDULER_SECRET = 'x'.repeat(32);
+const beat = (at: string) => store.set(`${root}schedulerState/deno`, { name: `${root}schedulerState/deno`, fields: { lastSeenAt: { timestampValue: at } } });
+beat('2026-01-01T00:00:00.000Z');
+assert.deepEqual({ ...(await siteStatus()), checkedAt: '' }, { ok: false, scheduler: 'heartbeat_stale', checkedAt: '' });
+beat(new Date().toISOString());
+assert.equal((await siteStatus()).ok, true);
+status = 0;
+await handler({ method: 'GET', headers: {}, query: { provider: 'health', action: 'status' } }, res);
+assert.equal(status, 200);
+assert.equal(body.scheduler, 'running');
 
 console.log(`ORIN connection test self-test passed (${first.results.length} connections, ${asked.length} outside calls).`);
