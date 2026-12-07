@@ -29,9 +29,8 @@ const discovered = await collectMetaPages(async (after) => after
 assert.deepEqual(discovered.map((item) => item.id), ['page_1', 'page_2', 'page_3']);
 assert(metaOAuthScopes('').includes('pages_manage_posts'));
 assert(metaOAuthScopes('').includes('pages_read_engagement'));
-assert(metaOAuthScopes('').includes('read_insights'));
-assert(metaOAuthScopes('').includes('instagram_basic'));
-assert(metaOAuthScopes('').includes('instagram_content_publish'));
-assert(metaOAuthScopes('').includes('instagram_manage_insights'));
+// Permissions the Meta app may not have are asked for only when META_SCOPES names them.
+assert.deepEqual(metaOAuthScopes(''), ['pages_show_list', 'pages_messaging', 'pages_manage_metadata', 'pages_manage_posts', 'pages_read_engagement']);
+assert(metaOAuthScopes('instagram_basic, instagram_content_publish').includes('instagram_content_publish'));
 assert.equal(metaOAuthScopes('read_insights,custom_scope,read_insights').filter((scope) => scope === 'read_insights').length, 1);
 console.log('Multiple Meta account merging verified.');

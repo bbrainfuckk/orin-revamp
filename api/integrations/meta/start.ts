@@ -85,6 +85,10 @@ async function verifyFirebaseRequest(req: ApiRequest) {
   return { uid: account.localId };
 }
 
+// Facebook refuses the whole sign-in when one requested permission is not enabled on the Meta app.
+// So ask only for the Page permissions every ORIN Meta app has. Instagram and insights permissions
+// (instagram_basic, instagram_content_publish, instagram_manage_insights, read_insights) go in
+// META_SCOPES once they are added to the app's use cases.
 export function metaOAuthScopes(configured = process.env.META_SCOPES || '') {
   return [...new Set([
     'pages_show_list',
@@ -92,10 +96,6 @@ export function metaOAuthScopes(configured = process.env.META_SCOPES || '') {
     'pages_manage_metadata',
     'pages_manage_posts',
     'pages_read_engagement',
-    'read_insights',
-    'instagram_basic',
-    'instagram_content_publish',
-    'instagram_manage_insights',
     ...configured.split(',').map((scope) => scope.trim()).filter(Boolean),
   ])];
 }
