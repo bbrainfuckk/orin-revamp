@@ -44,7 +44,7 @@ export type RoutedAgentReply = {
 
 type AiCredential = { provider: AiProviderId; apiKey: string; createdAt?: string };
 type ChatMessage = { role: 'assistant' | 'user'; content: string };
-type RoutedGeneration = {
+export type RoutedGeneration = {
   text: string;
   provider: string;
   model: string;
@@ -403,6 +403,37 @@ function parseStructuredReply(text: string): Omit<RoutedAgentReply, 'route'> | n
   }
 }
 
+const noSecondTry = new Set(['AI_CREDENTIAL_REJECTED', 'AI_PROVIDER_NO_CREDIT', 'AI_RATE_LIMITED', 'AI_GATEWAY_NOT_READY', 'AI_BUDGET_EXCEEDED']);
+
+// Tries each route in turn and returns the first reply that is the required JSON. Now and then a model returns
+// something else, or a provider drops one request, and the customer would be handed to the team for nothing. So the
+// first route, the one this AI was set to use, gets one more try when it failed quickly: never after a slow failure,
+// which would run past the time a reply is allowed, nor after a rejected key, no credit or a rate limit, which a
+// second try cannot fix. The first thrown failure is the one named to the team.
+export async function firstUsableReply(attempts: Array<() => Promise<RoutedGeneration>>, log: Record<string, unknown> = {}) {
+  let lastError = '';
+  let secondTry = true;
+  for (let index = 0; index < attempts.length; index += 1) {
+    const startedAt = Date.now();
+    let error = 'AI_REPLY_NOT_JSON';
+    try {
+      const generation = await attempts[index]();
+      const parsed = parseStructuredReply(generation.text);
+      if (parsed) return { generation, parsed, lastError };
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'UNKNOWN';
+      if (error === 'AI_DAILY_LIMIT_REACHED') throw cause;
+      if (cause instanceof Error && !lastError) lastError = error;
+    }
+    console.warn('AI generation attempt failed', { ...log, error });
+    if (index === 0 && secondTry && !noSecondTry.has(error) && Date.now() - startedAt < 8_000) {
+      secondTry = false;
+      index -= 1;
+    }
+  }
+  return { generation: null, parsed: null, lastError };
+}
+
 function usagePath(workspaceId: string, agentId: string) {
   const day = new Date().toISOString().slice(0, 10);
   return `workspaces/${workspaceId}/usageMeters/${day}_ai_${agentId}`;
@@ -534,20 +565,10 @@ export async function generateRoutedAgentReply(input: {
     attempts.push(() => compatibleGeneration({ provider: 'cerebras', apiKey: legacyKey }, legacyModel, input.system, input.history, input.message, temperature, maxTokens, qorx));
   }
 
-  // The first failure is the route this AI was set to use, so that is the one named to the team.
-  let lastError = '';
-  for (const attempt of attempts.slice(0, 6)) {
-    try {
-      const generation = await attempt();
-      const parsed = parseStructuredReply(generation.text);
-      if (!parsed) continue;
-      waitUntil(recordUsage(input.projectId, input.accessToken, input.workspaceId, input.agentId, generation, mode, qorx, input.feature, input.conversationId).catch(() => undefined));
-      return { ...parsed, route: { mode, provider: generation.provider, model: generation.model, inputTokens: generation.inputTokens, outputTokens: generation.outputTokens, latencyMs: generation.latencyMs, ...(qorx ? { qorx } : {}) } };
-    } catch (cause) {
-      if (cause instanceof Error && cause.message === 'AI_DAILY_LIMIT_REACHED') throw cause;
-      if (cause instanceof Error && !lastError) lastError = cause.message;
-      console.warn('AI generation attempt failed', { mode, provider, error: cause instanceof Error ? cause.message : 'UNKNOWN' });
-    }
+  const { generation, parsed, lastError } = await firstUsableReply(attempts.slice(0, 6), { mode, provider });
+  if (generation && parsed) {
+    waitUntil(recordUsage(input.projectId, input.accessToken, input.workspaceId, input.agentId, generation, mode, qorx, input.feature, input.conversationId).catch(() => undefined));
+    return { ...parsed, route: { mode, provider: generation.provider, model: generation.model, inputTokens: generation.inputTokens, outputTokens: generation.outputTokens, latencyMs: generation.latencyMs, ...(qorx ? { qorx } : {}) } };
   }
   await recordAiFailure(input.projectId, input.accessToken, input.workspaceId, input.agentId, provider, mode, input.feature, input.conversationId, lastError).catch(() => undefined);
   // Callers catch this and hand the conversation to the team; the code says why.

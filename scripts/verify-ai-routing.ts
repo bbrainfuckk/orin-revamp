@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import aiHandler from '../api/agents/ai';
-import { aiProviderIds, estimateProviderGenerationCost, getAiModelCatalog, probeAiCredential } from '../server/ai-router';
+import { aiProviderIds, estimateProviderGenerationCost, firstUsableReply, getAiModelCatalog, probeAiCredential, type RoutedGeneration } from '../server/ai-router';
 import { orinConversationPersona } from '../server/orin-persona';
 import { extractKnowledgeText } from '../server/knowledge-import';
 import { prismAnchorKey, qorxDocumentsFromConfig, qorxPromptBlock } from '../server/qorx-client';
@@ -63,5 +63,25 @@ assert.deepEqual(sent.map((body) => [body.model, body.max_completion_tokens, bod
   ['gpt-6-luna', 16, undefined, 'none', false],
   ['gpt-6-luna', 16, undefined, 'none', false],
 ]);
+
+// The route an AI was set to use gets one more try after a reply that is not the required JSON or a dropped request,
+// only one, and none after a rate limit.
+const usable = '{"reply":"Hi","needs_handoff":false,"reason":""}';
+const called: string[] = [];
+const route = (name: string, ...results: Array<string | Error>) => async (): Promise<RoutedGeneration> => {
+  called.push(name);
+  const next = results.shift();
+  if (next instanceof Error) throw next;
+  return { text: next || '', provider: 'qwen', model: name, inputTokens: 1, outputTokens: 1, latencyMs: 1, estimatedCostUsd: 0, priceKnown: true };
+};
+const quiet = console.warn;
+console.warn = () => undefined;
+assert.equal((await firstUsableReply([route('set', 'Sure! Here you go', usable), route('fallback', usable)])).generation?.model, 'set');
+const dropped = await firstUsableReply([route('set', new Error('fetch failed'), new Error('fetch failed')), route('fallback', usable)]);
+assert.deepEqual([dropped.generation?.model, dropped.lastError], ['fallback', 'fetch failed']);
+assert.equal((await firstUsableReply([route('set', new Error('AI_RATE_LIMITED'), usable), route('fallback', usable)])).generation?.model, 'fallback');
+assert.deepEqual(await firstUsableReply([route('set', 'no', 'no')]), { generation: null, parsed: null, lastError: '' });
+console.warn = quiet;
+assert.deepEqual(called, ['set', 'set', 'set', 'set', 'fallback', 'set', 'fallback', 'set', 'set']);
 
 console.log('Secure multi-model routing and scheduled follow-up boundaries passed.');
