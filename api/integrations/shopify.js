@@ -5707,18 +5707,34 @@ async function checkMeta(connection, credential) {
   const pages = credential.pages || [];
   if (!pages.length) throw new Error("PROVIDER_NOT_CONNECTED");
   const names = new Map((connection.fields?.pageIds?.arrayValue?.values || []).map((id, index) => [id.stringValue || "", connection.fields?.pageNames?.arrayValue?.values?.[index]?.stringValue || ""]));
+  const busyCodes = [1, 2, 4, 17, 32, 341, 613];
   const outcomes = await Promise.all(pages.map(async (page) => {
     try {
-      const response = await ask(`https://graph.facebook.com/${credential.graphVersion || process.env.META_GRAPH_VERSION || "v24.0"}/${encodeURIComponent(page.id)}/subscribed_apps`, { headers: { Authorization: `Bearer ${page.accessToken}` } }, [400]);
+      const response = await fetch(`https://graph.facebook.com/${credential.graphVersion || process.env.META_GRAPH_VERSION || "v24.0"}/${encodeURIComponent(page.id)}/subscribed_apps`, { headers: { Authorization: `Bearer ${page.accessToken}` }, signal: AbortSignal.timeout(8e3) });
       const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const code = Number(payload.error?.code || 0);
+        if (code === 190) return "expired";
+        return [400, 401, 403].includes(response.status) && !busyCodes.includes(code) ? `code ${code || response.status}` : "UNREACHABLE";
+      }
       const mine = (payload.data || []).filter((app) => !process.env.META_APP_ID || app.id === process.env.META_APP_ID);
-      return mine.some((app) => (app.subscribed_fields || []).includes("messages")) ? "" : "REJECTED";
-    } catch (cause) {
-      return cause instanceof Error && cause.message === "REJECTED" ? "REJECTED" : "UNREACHABLE";
+      return mine.some((app) => (app.subscribed_fields || []).includes("messages")) ? "" : "silent";
+    } catch {
+      return "UNREACHABLE";
     }
   }));
-  const broken = pages.filter((_, index) => outcomes[index] === "REJECTED").map((page) => names.get(page.id) || "a Page");
-  if (broken.length) throw Object.assign(new Error("META_PAGES"), { note: `${broken.length} of ${pages.length} Pages no longer send messages here: ${broken.slice(0, 5).join(", ")}. Connect Meta again and tick them.` });
+  const named = (kind) => pages.filter((_, index) => kind(outcomes[index])).map((page) => names.get(page.id) || "a Page");
+  const count2 = (list) => `${list.length} of ${pages.length} Pages`;
+  const some = (list) => `${list.slice(0, 5).join(", ")}${list.length > 5 ? " and more" : ""}`;
+  const expired = named((outcome) => outcome === "expired");
+  const silent = named((outcome) => outcome === "silent");
+  const refused = outcomes.find((outcome) => outcome.startsWith("code "));
+  const note = [
+    expired.length ? `Facebook no longer accepts the saved sign-in for ${count2(expired)}: ${some(expired)}.` : "",
+    silent.length ? `${count2(silent)} are not sending their messages to ORIN: ${some(silent)}.` : "",
+    refused ? `Meta refused the test (${refused}).` : ""
+  ].filter(Boolean).join(" ");
+  if (note) throw Object.assign(new Error("META_PAGES"), { note: `${note} Connect Meta again.` });
   if (outcomes.includes("UNREACHABLE")) throw new Error("UNREACHABLE");
 }
 async function checkOne(projectId, accessToken, workspaceId, connection, agents) {
@@ -5744,7 +5760,9 @@ async function checkOne(projectId, accessToken, workspaceId, connection, agents)
   if (id.startsWith("ai_") && aiProviderIds.includes(id.slice(3))) {
     const provider = id.slice(3);
     const credential = await secret(projectId, accessToken, workspaceId, id);
-    const model = fieldString(agents.find((agent) => fieldString(agent, "aiMode") === "byok" && fieldString(agent, "aiProvider") === provider && fieldString(agent, "aiModel")) || null, "aiModel");
+    const setting = (agent, key) => agent.fields?.config?.mapValue?.fields?.[key]?.stringValue || "";
+    const uses = agents.find((agent) => setting(agent, "aiMode") === "byok" && setting(agent, "aiProvider") === provider && setting(agent, "aiModel"));
+    const model = uses ? setting(uses, "aiModel") : "";
     if (model) await probeAiCredential(credential, model);
     else await validateAiProviderCredential(provider, credential.apiKey);
     return true;

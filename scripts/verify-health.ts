@@ -84,8 +84,8 @@ await connect('paymongo', {}, { provider: 'paymongo', secretKey: 'sk_test_1', we
 await connect('n8n', { n8nInstanceHost: text('gone.app.n8n.cloud') });
 await connect('website', {});
 await connect('shopify', { status: text('authorization_required') });
-for (const [id, provider, model] of [['agent_1', 'cerebras', 'gpt-oss-120b'], ['agent_2', 'qwen', 'qwen3.6-flash']]) {
-  store.set(`${root}workspaces/${workspace}/agents/${id}`, { name: `${root}workspaces/${workspace}/agents/${id}`, fields: { aiMode: text('byok'), aiProvider: text(provider), aiModel: text(model) } });
+for (const [id, provider, model] of [['agent_1', 'cerebras', 'cerebras/gpt-oss-120b'], ['agent_2', 'qwen', 'qwen/qwen3.6-flash']]) {
+  store.set(`${root}workspaces/${workspace}/agents/${id}`, { name: `${root}workspaces/${workspace}/agents/${id}`, fields: { config: { mapValue: { fields: { aiMode: text('byok'), aiProvider: text(provider), aiModel: text(model) } } } } });
 }
 
 const first = await checkConnections('test', 'access-token', workspace);
@@ -100,7 +100,7 @@ assert.equal(state(first, 'social_telegram')?.state, 'working');
 assert.equal(health('ai_qwen'), 'healthy');
 // A Page whose token is refused, and a Page that now reports to another app, are both named.
 assert.equal(state(first, 'meta')?.state, 'failing');
-assert.match(state(first, 'meta')?.note || '', /^2 of 3 Pages .*Broken Page, Moved Page/);
+assert.match(state(first, 'meta')?.note || '', /saved sign-in for 1 of 3 Pages: Broken Page\. 1 of 3 Pages are not sending their messages to ORIN: Moved Page\. Connect Meta again\.$/);
 assert.equal(health('meta'), 'failing');
 // An empty AI balance is caught by asking the model, and a wrong key by the key check.
 assert.match(state(first, 'ai_cerebras')?.note || '', /no credit left/);
