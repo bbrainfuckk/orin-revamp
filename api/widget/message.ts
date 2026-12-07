@@ -72,7 +72,7 @@ type WidgetSession = {
   expiresAt: number;
 };
 type CerebrasResponse = { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string } };
-type AgentReply = { reply: string; needs_handoff: boolean; reason: string; route?: { model: string; latencyMs: number; qorx?: { latencyMs: number; coverage?: string; quarksUsed?: number; indexedTokens?: number; usedTokens?: number; omittedTokens?: number; contextReductionX?: number } } };
+type AgentReply = { reply: string; needs_handoff: boolean; reason: string; route?: { model: string; latencyMs: number; inputTokens?: number; qorx?: { latencyMs: number; coverage?: string; quarksUsed?: number; indexedTokens?: number; usedTokens?: number; omittedTokens?: number; contextReductionX?: number } } };
 type MetaPageCredential = {
   id: string;
   name: string;
@@ -1865,7 +1865,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return res.status(200).json({
       ok: true, reply: result.reply, handoff: result.needs_handoff, conversationId, cursor: new Date(session.issuedAt).toISOString(),
       // How much of the saved knowledge this answer used, for a site that shows it beside the reply.
-      ...(proof ? { knowledge: { coverage: proof.coverage, sources: proof.quarksUsed, indexedTokens: proof.indexedTokens, usedTokens: proof.usedTokens, omittedTokens: proof.omittedTokens, reductionX: proof.contextReductionX, latencyMs: proof.latencyMs } } : {}),
+      ...(proof ? { knowledge: { coverage: proof.coverage, sources: proof.quarksUsed, indexedTokens: proof.indexedTokens, usedTokens: proof.usedTokens, omittedTokens: proof.omittedTokens, reductionX: proof.contextReductionX, latencyMs: proof.latencyMs, promptTokens: result.route?.inputTokens } } : {}),
     });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : '';
