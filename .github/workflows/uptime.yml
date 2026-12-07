@@ -4,7 +4,8 @@
 name: Uptime
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    # Off the quarter-hour marks: GitHub drops scheduled runs at its busiest minutes.
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 permissions: {}
 jobs:
