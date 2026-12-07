@@ -537,6 +537,11 @@ export async function generateRoutedAgentReply(input: {
   return null;
 }
 
+// One tiny question to the model an AI really uses, so an account with no credit left is caught and not only a wrong key.
+export async function probeAiCredential(credential: AiCredential, modelId: string) {
+  await compatibleGeneration(credential, modelId, 'Reply with the JSON {"ok":true} and nothing else.', [], 'ping', 0, 16, null);
+}
+
 export async function validateAiProviderCredential(provider: AiProviderId, apiKey: string) {
   const headers: Record<string, string> = { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' };
   let url = '';

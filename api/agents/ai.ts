@@ -166,8 +166,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (message === 'KNOWLEDGE_PAGE_UNREADABLE') return res.status(422).json({ ok: false, error: 'ORIN could not extract readable knowledge from that page.' });
     if (message === 'AI_CREDENTIAL_REJECTED') return res.status(409).json({ ok: false, error: 'The provider rejected that API key.' });
     if (message === 'AI_CREDENTIAL_REQUIRED') return res.status(409).json({ ok: false, error: 'Connect this provider key before loading its models.' });
-    if (message === 'AI_MODEL_CATALOG_UNAVAILABLE' || message === 'AI_PROVIDER_UNAVAILABLE') return res.status(502).json({ ok: false, error: 'The AI provider could not be reached. Try again in a moment.' });
+    if (message === 'AI_MODEL_CATALOG_UNAVAILABLE' || message === 'AI_PROVIDER_UNAVAILABLE') return res.status(424).json({ ok: false, error: 'The AI provider could not be reached. Try again in a moment.' });
     console.error('AI provider setup failed', cause);
-    return res.status(502).json({ ok: false, error: 'AI provider setup could not be completed.' });
+    return res.status(424).json({ ok: false, error: 'AI provider setup could not be completed.' });
   }
 }

@@ -307,7 +307,7 @@ async function handleWidgetSession(req: ApiRequest, res: ApiResponse) {
     const message = cause instanceof Error ? cause.message : '';
     if (message === 'STORAGE_NOT_CONFIGURED') return res.status(503).json({ ok: false, error: 'Website chat is not configured' });
     console.error('Widget session failed', cause);
-    return res.status(502).json({ ok: false, error: 'Website chat is temporarily unavailable' });
+    return res.status(424).json({ ok: false, error: 'Website chat is temporarily unavailable' });
   }
 }
 
@@ -1874,7 +1874,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (message === 'TEAM_NOTIFICATION_NOT_FOUND') return res.status(404).json({ ok: false, error: 'That notification is no longer available.' });
     if (message === 'WEBHOOK_URL_INVALID') return res.status(400).json({ ok: false, error: 'Use a public HTTPS webhook URL without credentials, a custom port, or a URL fragment.' });
     if (message === 'WEBHOOK_URL_PRIVATE') return res.status(400).json({ ok: false, error: 'Private, local, reserved, and internal webhook addresses are not allowed.' });
-    if (message === 'WEBHOOK_HOST_UNAVAILABLE') return res.status(502).json({ ok: false, error: 'ORIN AI could not reach that webhook securely. Check its public DNS and HTTPS endpoint.' });
+    if (message === 'WEBHOOK_HOST_UNAVAILABLE') return res.status(424).json({ ok: false, error: 'ORIN AI could not reach that webhook securely. Check its public DNS and HTTPS endpoint.' });
     if (message === 'WEBHOOK_VERIFICATION_FAILED') return res.status(409).json({ ok: false, error: 'The endpoint did not return the verification challenge as JSON.' });
     if (message === 'UNSUPPORTED_REPLY_CHANNEL') return res.status(409).json({ ok: false, error: 'Team replies are not enabled for this channel yet.' });
     if (message === 'META_ROUTE_NOT_FOUND') return res.status(409).json({ ok: false, error: 'This Meta conversation needs a fresh customer message before ORIN AI can reply.' });
@@ -1885,9 +1885,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (message === 'META_PERMISSION_REQUIRED') return res.status(409).json({ ok: false, error: 'Meta has not granted this account permission to send messages through ORIN AI.' });
     if (message === 'META_REPLY_IN_PROGRESS') return res.status(409).json({ ok: false, error: 'This reply is already being delivered. Check the conversation before sending again.' });
     if (message === 'META_RATE_LIMIT') return res.status(429).json({ ok: false, error: 'Meta is receiving too many replies right now. Wait a moment, then try again.' });
-    if (message === 'META_DELIVERY_UNKNOWN') return res.status(502).json({ ok: false, error: 'Meta did not confirm delivery. Check the Meta inbox before sending this reply again.' });
-    if (message === 'META_DELIVERY_STORAGE_FAILED') return res.status(502).json({ ok: false, error: 'Meta accepted the reply, but ORIN AI could not save its inbox record. Check the Meta inbox before retrying.' });
-    if (message === 'META_REPLY_FAILED') return res.status(502).json({ ok: false, error: 'Meta did not accept this reply. Check the account connection and try again.' });
+    if (message === 'META_DELIVERY_UNKNOWN') return res.status(424).json({ ok: false, error: 'Meta did not confirm delivery. Check the Meta inbox before sending this reply again.' });
+    if (message === 'META_DELIVERY_STORAGE_FAILED') return res.status(424).json({ ok: false, error: 'Meta accepted the reply, but ORIN AI could not save its inbox record. Check the Meta inbox before retrying.' });
+    if (message === 'META_REPLY_FAILED') return res.status(424).json({ ok: false, error: 'Meta did not accept this reply. Check the account connection and try again.' });
     if (message === 'WHATSAPP_ROUTE_NOT_FOUND') return res.status(409).json({ ok: false, error: 'This WhatsApp conversation needs a fresh customer message before ORIN AI can reply.' });
     if (message === 'WHATSAPP_NOT_CONFIGURED') return res.status(503).json({ ok: false, error: 'Reconnect WhatsApp Business to restore secure message delivery.' });
     if (message === 'WHATSAPP_REPLY_WINDOW_CLOSED') return res.status(409).json({ ok: false, error: 'WhatsApp’s 24-hour customer-service window has closed. Wait for the customer to message again or use an approved template in WhatsApp Manager.' });
@@ -1895,9 +1895,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (message === 'WHATSAPP_PERMISSION_REQUIRED') return res.status(409).json({ ok: false, error: 'Meta has not granted this account permission to send WhatsApp messages through ORIN AI.' });
     if (message === 'WHATSAPP_REPLY_IN_PROGRESS') return res.status(409).json({ ok: false, error: 'This WhatsApp reply is already being delivered. Check the conversation before sending again.' });
     if (message === 'WHATSAPP_RATE_LIMIT') return res.status(429).json({ ok: false, error: 'WhatsApp is receiving too many replies right now. Wait a moment, then try again.' });
-    if (message === 'WHATSAPP_DELIVERY_UNKNOWN') return res.status(502).json({ ok: false, error: 'WhatsApp did not confirm delivery. Check WhatsApp Manager before sending this reply again.' });
-    if (message === 'WHATSAPP_DELIVERY_STORAGE_FAILED') return res.status(502).json({ ok: false, error: 'WhatsApp accepted the reply, but ORIN AI could not save its inbox record. Check WhatsApp Manager before retrying.' });
-    if (message === 'WHATSAPP_REPLY_FAILED') return res.status(502).json({ ok: false, error: 'WhatsApp did not accept this reply. Check the business connection and try again.' });
+    if (message === 'WHATSAPP_DELIVERY_UNKNOWN') return res.status(424).json({ ok: false, error: 'WhatsApp did not confirm delivery. Check WhatsApp Manager before sending this reply again.' });
+    if (message === 'WHATSAPP_DELIVERY_STORAGE_FAILED') return res.status(424).json({ ok: false, error: 'WhatsApp accepted the reply, but ORIN AI could not save its inbox record. Check WhatsApp Manager before retrying.' });
+    if (message === 'WHATSAPP_REPLY_FAILED') return res.status(424).json({ ok: false, error: 'WhatsApp did not accept this reply. Check the business connection and try again.' });
     if (message === 'LAZADA_ROUTE_NOT_FOUND') return res.status(409).json({ ok: false, error: 'This Lazada conversation needs a fresh customer message before ORIN AI can reply.' });
     if (message === 'LAZADA_NOT_CONFIGURED') return res.status(503).json({ ok: false, error: 'Reconnect Lazada to restore secure seller-chat delivery.' });
     if (message === 'LAZADA_AUTH_EXPIRED') return res.status(409).json({ ok: false, error: 'The Lazada authorization expired. Reconnect Lazada, then send the reply again.' });
@@ -1905,9 +1905,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (message === 'LAZADA_SESSION_UNAVAILABLE') return res.status(409).json({ ok: false, error: 'Lazada is not accepting replies in this customer session. Wait for a new customer message.' });
     if (message === 'LAZADA_REPLY_LIMIT' || message === 'LAZADA_RATE_LIMIT') return res.status(429).json({ ok: false, error: 'Lazada’s reply limit is active. Wait for the customer or try again later.' });
     if (message === 'LAZADA_REPLY_IN_PROGRESS') return res.status(409).json({ ok: false, error: 'This Lazada reply is already being delivered. Check the conversation before sending again.' });
-    if (message === 'LAZADA_DELIVERY_UNKNOWN' || message === 'LAZADA_REFRESH_UNAVAILABLE') return res.status(502).json({ ok: false, error: 'Lazada did not confirm delivery. Check Seller Center before sending this reply again.' });
-    if (message === 'LAZADA_DELIVERY_STORAGE_FAILED') return res.status(502).json({ ok: false, error: 'Lazada accepted the reply, but ORIN AI could not save its inbox record. Check Seller Center before retrying.' });
-    if (message === 'LAZADA_REPLY_FAILED') return res.status(502).json({ ok: false, error: 'Lazada did not accept this reply. Check the seller connection and try again.' });
+    if (message === 'LAZADA_DELIVERY_UNKNOWN' || message === 'LAZADA_REFRESH_UNAVAILABLE') return res.status(424).json({ ok: false, error: 'Lazada did not confirm delivery. Check Seller Center before sending this reply again.' });
+    if (message === 'LAZADA_DELIVERY_STORAGE_FAILED') return res.status(424).json({ ok: false, error: 'Lazada accepted the reply, but ORIN AI could not save its inbox record. Check Seller Center before retrying.' });
+    if (message === 'LAZADA_REPLY_FAILED') return res.status(424).json({ ok: false, error: 'Lazada did not accept this reply. Check the seller connection and try again.' });
     if (message === 'SHOPEE_ROUTE_NOT_FOUND') return res.status(409).json({ ok: false, error: 'This Shopee conversation needs a fresh customer message before ORIN AI can reply.' });
     if (message === 'SHOPEE_NOT_CONFIGURED') return res.status(503).json({ ok: false, error: 'Reconnect Shopee to restore secure seller-chat delivery.' });
     if (message === 'SHOPEE_AUTH_EXPIRED') return res.status(409).json({ ok: false, error: 'The Shopee authorization expired. Reconnect Shopee, then send the reply again.' });
@@ -1916,9 +1916,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (message === 'SHOPEE_DUPLICATE_CONTENT') return res.status(409).json({ ok: false, error: 'Shopee blocked this reply because the same content was sent recently. Edit the message before trying again.' });
     if (message === 'SHOPEE_REPLY_LIMIT' || message === 'SHOPEE_RATE_LIMIT') return res.status(429).json({ ok: false, error: 'Shopee’s reply limit is active. Wait a moment, then try again.' });
     if (message === 'SHOPEE_REPLY_IN_PROGRESS') return res.status(409).json({ ok: false, error: 'This Shopee reply is already being delivered. Check the conversation before sending again.' });
-    if (message === 'SHOPEE_DELIVERY_UNKNOWN' || message === 'SHOPEE_REFRESH_UNAVAILABLE') return res.status(502).json({ ok: false, error: 'Shopee did not confirm delivery. Check Seller Center before sending this reply again.' });
-    if (message === 'SHOPEE_DELIVERY_STORAGE_FAILED') return res.status(502).json({ ok: false, error: 'Shopee accepted the reply, but ORIN AI could not save its inbox record. Check Seller Center before retrying.' });
-    if (message === 'SHOPEE_REPLY_FAILED') return res.status(502).json({ ok: false, error: 'Shopee did not accept this reply. Check the seller connection and try again.' });
+    if (message === 'SHOPEE_DELIVERY_UNKNOWN' || message === 'SHOPEE_REFRESH_UNAVAILABLE') return res.status(424).json({ ok: false, error: 'Shopee did not confirm delivery. Check Seller Center before sending this reply again.' });
+    if (message === 'SHOPEE_DELIVERY_STORAGE_FAILED') return res.status(424).json({ ok: false, error: 'Shopee accepted the reply, but ORIN AI could not save its inbox record. Check Seller Center before retrying.' });
+    if (message === 'SHOPEE_REPLY_FAILED') return res.status(424).json({ ok: false, error: 'Shopee did not accept this reply. Check the seller connection and try again.' });
     if (message === 'WIDGET_NOT_FOUND') return res.status(404).json({ ok: false, error: 'This website chat is no longer available.' });
     if (message === 'AGENT_NOT_ACTIVE') return res.status(409).json({ ok: false, error: 'This ORIN AI is not published.' });
     if (message === 'STORAGE_NOT_CONFIGURED' || message === 'STORAGE_UNAVAILABLE' || message === 'AUTH_SERVICE_UNAVAILABLE' || message === 'INVALID_ENCRYPTION_KEY' || message.startsWith('SERVER_STORAGE_')) return res.status(503).json({ ok: false, error: 'The ORIN AI response service is temporarily unavailable.' });

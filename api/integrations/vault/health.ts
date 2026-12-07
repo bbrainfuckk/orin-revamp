@@ -147,6 +147,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (message === 'AUTH_SERVICE_UNAVAILABLE') return res.status(503).json({ ok: false, error: 'Session verification is temporarily unavailable' });
     if (message === 'VAULT_NOT_CONFIGURED' || message === 'VAULT_AUTH_FAILED') return res.status(503).json({ ok: false, error: 'Secure connector storage is not available' });
     console.error('Connector vault health check failed', cause);
-    return res.status(502).json({ ok: false, error: 'Secure connector storage could not be verified' });
+    return res.status(424).json({ ok: false, error: 'Secure connector storage could not be verified' });
   }
 }

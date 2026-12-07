@@ -59,6 +59,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (message === 'FORBIDDEN') return res.status(403).json({ ok: false, error: 'Only a workspace owner or admin can disconnect Shopify' });
     if (message === 'INVALID_REQUEST') return res.status(400).json({ ok: false, error: 'Invalid request' });
     console.error('Shopify disconnect failed', cause);
-    return res.status(502).json({ ok: false, error: 'The Shopify connection could not be removed.' });
+    return res.status(424).json({ ok: false, error: 'The Shopify connection could not be removed.' });
   }
 }

@@ -24,7 +24,7 @@ import {
   setDoc,
   type Timestamp,
 } from 'firebase/firestore';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ServiceIcon } from '../components/ServiceIcon';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../services/firebase';
@@ -424,6 +424,8 @@ type WorkspaceConnection = {
   instagramAccountLabels?: string[];
   instagramAvatars?: string[];
   instagramAccountCount?: number;
+  healthNote?: string;
+  healthCheckedAt?: Timestamp;
   updatedAt?: Timestamp;
 };
 
@@ -548,6 +550,8 @@ export function IntegrationsPage() {
         instagramAccountLabels: Array.isArray(connection.data().instagramAccountLabels) ? connection.data().instagramAccountLabels.filter((item): item is string => typeof item === 'string') : undefined,
         instagramAvatars: Array.isArray(connection.data().instagramAvatars) ? connection.data().instagramAvatars.filter((item): item is string => typeof item === 'string' && /^https:\/\//.test(item)) : undefined,
         instagramAccountCount: Array.isArray(connection.data().instagramAccountIds) ? connection.data().instagramAccountIds.length : undefined,
+        healthNote: typeof connection.data().healthNote === 'string' ? connection.data().healthNote : undefined,
+        healthCheckedAt: connection.data().healthCheckedAt as Timestamp | undefined,
         updatedAt: connection.data().updatedAt as Timestamp | undefined,
       })).sort((a, b) => (b.updatedAt?.toMillis() || 0) - (a.updatedAt?.toMillis() || 0)));
     }, (cause) => setError(cause.message));
@@ -601,6 +605,38 @@ export function IntegrationsPage() {
   const verifiedWebhookReady = vaultHealth === 'ready';
   const canEditConnections = ['owner', 'admin', 'editor'].includes(workspace?.role || '');
   const canRemoveConnections = ['owner', 'admin'].includes(workspace?.role || '');
+
+  // "Connected" only proves the day it was set up. This asks every service again with the saved sign-in.
+  const [checking, setChecking] = useState(false);
+  const [checkNote, setCheckNote] = useState('');
+  const autoChecked = useRef(false);
+  const checkConnections = useCallback(async () => {
+    if (!user || !workspace) return;
+    setChecking(true);
+    setCheckNote('');
+    try {
+      const response = await fetch('/api/integrations/check', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` }, body: JSON.stringify({ workspaceId: workspace.id }) });
+      const payload = await response.json().catch(() => ({})) as { results?: Array<{ state: string }>; error?: string };
+      if (!response.ok) throw new Error(payload.error || 'The connection test could not run. Try again in a moment.');
+      const tested = (payload.results || []).filter((result) => result.state !== 'skipped');
+      const failing = tested.filter((result) => result.state === 'failing').length;
+      const silent = tested.filter((result) => result.state === 'unknown').length;
+      setCheckNote([
+        failing ? `${failing} of ${tested.length} need attention.` : tested.length > silent ? `${tested.length - silent} tested and working.` : '',
+        silent ? `${silent} did not answer. Try again.` : '',
+      ].filter(Boolean).join(' ') || 'Nothing to test yet.');
+    } catch (cause) {
+      setCheckNote(cause instanceof Error ? cause.message : 'The connection test could not run.');
+    } finally {
+      setChecking(false);
+    }
+  }, [user, workspace]);
+  useEffect(() => {
+    const live = connections.filter((connection) => connection.status === 'connected');
+    if (autoChecked.current || !canEditConnections || !live.length) return;
+    autoChecked.current = true;
+    if (!live.some((connection) => (connection.healthCheckedAt?.toMillis() || 0) > Date.now() - 24 * 60 * 60_000)) void checkConnections();
+  }, [canEditConnections, checkConnections, connections]);
 
   const openSetup = (integration: IntegrationCatalogItem) => {
     const existing = connections.find((connection) => connection.provider === integration.id);
@@ -1155,7 +1191,7 @@ export function IntegrationsPage() {
       )}
       {connections.length > 0 && (
         <section className="connection-list" aria-labelledby="saved-connections-title">
-          <header><div><span>Workspace connections</span><h2 id="saved-connections-title">Setup in progress</h2></div><small>{connections.length} saved</small></header>
+          <header><div><span>Workspace connections</span><h2 id="saved-connections-title">Your connections</h2></div><div className="connection-list__check"><small>{checking ? 'Testing each one…' : checkNote || `${connections.length} saved`}</small>{canEditConnections && <button type="button" disabled={checking} onClick={() => void checkConnections()}>{checking ? 'Testing…' : 'Test connections'}</button>}</div></header>
           {connections.map((connection) => {
             const catalogItem = integrations.find((item) => item.id === connection.provider);
             const metaAccounts = connection.provider === 'meta'
@@ -1170,8 +1206,8 @@ export function IntegrationsPage() {
             return (
               <article key={connection.id}>
                 <span className="connection-list__mark"><ServiceIcon service={connection.provider} label={catalogItem?.name || connection.provider} /></span>
-                <div><strong>{connection.displayName}</strong><p>{catalogItem?.name || connection.provider}{connection.desiredChannels.length ? ` · ${connection.desiredChannels.join(', ')}` : ''}{connection.agentId ? ` · ${websiteAgents.find((agent) => agent.id === connection.agentId)?.name || 'Assigned ORIN AI'}` : ''}</p>{metaAccounts.length > 0 && <ul className="connection-list__accounts" aria-label="Connected Meta accounts">{metaAccounts.map((account) => <li key={`${account.type}-${account.name}`}>{account.avatar ? <img src={account.avatar} alt="" referrerPolicy="no-referrer" /> : <ServiceIcon service={account.type === 'Instagram' ? 'instagram' : 'facebook'} label={account.type} />}<span><small>{account.type}</small>{account.name}</span>{account.id && <select aria-label={`AI for ${account.name}`} value={connection.pageAgentIds?.[account.id] || connection.agentId || ''} disabled={!canEditConnections} onChange={(event) => void assignMetaPageAgent(account.id, event.currentTarget.value)}><option value="">Choose AI</option>{websiteAgents.filter((agent) => agent.readiness >= 6 && agent.channels.includes('Messenger')).map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}</select>}</li>)}</ul>}</div>
-                <span className={`connection-status is-${connection.status}`}>{connection.authorizationStatus === 'authorized'
+                <div><strong>{connection.displayName}</strong><p>{catalogItem?.name || connection.provider}{connection.desiredChannels.length ? ` · ${connection.desiredChannels.join(', ')}` : ''}{connection.agentId ? ` · ${websiteAgents.find((agent) => agent.id === connection.agentId)?.name || 'Assigned ORIN AI'}` : ''}</p>{metaAccounts.length > 0 && <ul className="connection-list__accounts" aria-label="Connected Meta accounts">{metaAccounts.map((account) => <li key={`${account.type}-${account.name}`}>{account.avatar ? <img src={account.avatar} alt="" referrerPolicy="no-referrer" /> : <ServiceIcon service={account.type === 'Instagram' ? 'instagram' : 'facebook'} label={account.type} />}<span><small>{account.type}</small>{account.name}</span>{account.id && <select aria-label={`AI for ${account.name}`} value={connection.pageAgentIds?.[account.id] || connection.agentId || ''} disabled={!canEditConnections} onChange={(event) => void assignMetaPageAgent(account.id, event.currentTarget.value)}><option value="">Choose AI</option>{websiteAgents.filter((agent) => agent.readiness >= 6 && agent.channels.includes('Messenger')).map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}</select>}</li>)}</ul>}{connection.health === 'failing' && connection.healthNote && <p className="connection-list__note">{connection.healthNote}</p>}</div>
+                <span className={`connection-status is-${connection.health === 'failing' ? 'attention_required' : connection.status}`}>{connection.health === 'failing' ? 'Needs attention' : connection.authorizationStatus === 'authorized'
                   ? connection.health === 'healthy' ? 'Connected'
                     : connection.health === 'identity_verified' ? 'Account synced · access review'
                     : connection.health === 'awaiting_first_event' ? 'Connected · awaiting first message'

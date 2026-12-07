@@ -333,6 +333,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (message === 'AGENT_NOT_READY') return res.status(409).json({ ok: false, error: 'Complete all six AI decisions and include Website as a channel before publishing this widget.' });
     if (message === 'SERVER_STORAGE_NOT_CONFIGURED' || message === 'SERVER_STORAGE_AUTH_FAILED') return res.status(503).json({ ok: false, error: 'Secure website publishing is not available yet.' });
     console.error('Website connection failed', cause);
-    return res.status(502).json({ ok: false, error: 'ORIN AI could not publish this website connection.' });
+    return res.status(424).json({ ok: false, error: 'ORIN AI could not publish this website connection.' });
   }
 }

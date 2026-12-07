@@ -76,6 +76,10 @@
       "destination": "/api/integrations/shopify?action=summary&provider=analytics"
     },
     {
+      "source": "/api/integrations/check",
+      "destination": "/api/integrations/shopify?action=check&provider=health"
+    },
+    {
       "source": "/api/orin/v1/:action",
       "destination": "/api/integrations/shopify?action=:action&provider=orin"
     },

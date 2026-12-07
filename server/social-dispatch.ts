@@ -205,7 +205,7 @@ async function refreshCredential(provider: SocialProvider, credential: Credentia
   return credential;
 }
 
-async function credentialFor(projectId: string, accessToken: string, workspaceId: string, provider: SocialProvider) {
+export async function credentialFor(projectId: string, accessToken: string, workspaceId: string, provider: SocialProvider) {
   const vaultId = provider === 'facebook' || provider === 'instagram' ? 'meta' : `social_${provider}`;
   const vault = await getDocument(projectId, accessToken, `workspaces/${workspaceId}/connectorVault/${vaultId}`);
   if (!vault) throw new Error('PROVIDER_NOT_CONNECTED');

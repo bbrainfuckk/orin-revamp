@@ -38,7 +38,8 @@
     "verify:cli": "node scripts/verify-orin-cli.mjs",
     "verify:control": "esbuild scripts/verify-control-plane.ts --bundle --platform=node --format=esm --target=node22 --outfile=node_modules/.cache/orin-control-plane.mjs && node node_modules/.cache/orin-control-plane.mjs",
     "verify:scheduler": "deno task --config deno-scheduler/deno.json check && deno task --config deno-scheduler/deno.json test",
-    "verify:contacts": "esbuild scripts/verify-contacts.ts --bundle --platform=node --format=esm --target=node22 --outfile=node_modules/.cache/orin-contacts.mjs && node node_modules/.cache/orin-contacts.mjs"
+    "verify:contacts": "esbuild scripts/verify-contacts.ts --bundle --platform=node --format=esm --target=node22 --outfile=node_modules/.cache/orin-contacts.mjs && node node_modules/.cache/orin-contacts.mjs",
+    "verify:health": "esbuild scripts/verify-health.ts --bundle --platform=node --format=esm --target=node22 --outfile=node_modules/.cache/orin-health.mjs && node node_modules/.cache/orin-health.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.2.8",

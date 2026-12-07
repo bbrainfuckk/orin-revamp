@@ -917,13 +917,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (message === 'INVALID_N8N_WORKFLOW') return res.status(400).json({ ok: false, error: 'Choose a valid n8n workflow JSON file with a name, nodes, and connections.' });
     if (message === 'INVALID_BYOK') return res.status(400).json({ ok: false, error: 'Each BYOK entry needs a unique name and a secret value.' });
     if (message === 'N8N_API_UNAUTHORIZED') return res.status(401).json({ ok: false, error: 'n8n rejected the API key. Create or copy an API key from n8n Settings, then try again.' });
-    if (message.startsWith('N8N_API_REJECTED:')) return res.status(502).json({ ok: false, error: `n8n Cloud returned HTTP ${message.split(':')[1]}. Confirm API access is enabled and the workflow JSON is supported.` });
-    if (message === 'N8N_API_RESPONSE') return res.status(502).json({ ok: false, error: 'n8n accepted the request but did not return the imported workflow ID.' });
-    if (message.startsWith('WEBHOOK_REJECTED:')) return res.status(502).json({ ok: false, error: `The n8n workflow returned HTTP ${message.split(':')[1]}. Make sure the workflow is active.` });
+    if (message === 'N8N_API_REJECTED:404') return res.status(424).json({ ok: false, error: 'This n8n Cloud workspace no longer exists. Link a live one in Integrations, or remove it.' });
+    if (message.startsWith('N8N_API_REJECTED:')) return res.status(424).json({ ok: false, error: `n8n Cloud returned HTTP ${message.split(':')[1]}. Confirm API access is enabled and the workflow JSON is supported.` });
+    if (message === 'N8N_API_RESPONSE') return res.status(424).json({ ok: false, error: 'n8n accepted the request but did not return the imported workflow ID.' });
+    if (message.startsWith('WEBHOOK_REJECTED:')) return res.status(424).json({ ok: false, error: `The n8n workflow returned HTTP ${message.split(':')[1]}. Make sure the workflow is active.` });
     if (message === 'VAULT_NOT_CONFIGURED' || message === 'VAULT_AUTH_FAILED') return res.status(503).json({ ok: false, error: 'Secure connector storage is not available yet.' });
-    if (message === 'VAULT_READ_FAILED' || message === 'VAULT_WRITE_FAILED') return res.status(action === 'outcomes' ? 503 : 502).json({ ok: false, error: action === 'outcomes' ? 'Outcome storage is temporarily unavailable.' : 'The connection could not be saved securely.' });
-    if (cause instanceof Error && cause.name === 'TimeoutError') return res.status(504).json({ ok: false, error: ['advanced', 'workflows'].includes(action) ? 'n8n Cloud did not respond within 12 seconds.' : 'The n8n workflow did not respond within 8 seconds.' });
+    if (message === 'VAULT_READ_FAILED' || message === 'VAULT_WRITE_FAILED') return res.status(action === 'outcomes' ? 503 : 424).json({ ok: false, error: action === 'outcomes' ? 'Outcome storage is temporarily unavailable.' : 'The connection could not be saved securely.' });
+    if (cause instanceof Error && cause.name === 'TimeoutError') return res.status(424).json({ ok: false, error: ['advanced', 'workflows'].includes(action) ? 'n8n Cloud did not respond within 12 seconds.' : 'The n8n workflow did not respond within 8 seconds.' });
     console.error(action === 'outcomes' ? 'n8n outcome ingestion failed' : 'n8n Cloud connection failed', cause);
-    return res.status(502).json({ ok: false, error: action === 'outcomes' ? 'ORIN AI could not record this outcome.' : 'ORIN AI could not link this n8n Cloud workflow.' });
+    return res.status(424).json({ ok: false, error: action === 'outcomes' ? 'ORIN AI could not record this outcome.' : 'ORIN AI could not link this n8n Cloud workflow.' });
   }
 }

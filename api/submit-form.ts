@@ -114,7 +114,7 @@ async function listLeads(req: ApiRequest, res: ApiResponse) {
     return res.status(200).json({ ok: true, leads: documents.map(firestoreDocumentToJson) });
   } catch (error) {
     const unauthenticated = error instanceof Error && error.message === 'UNAUTHENTICATED';
-    return res.status(unauthenticated ? 401 : 502).json({ ok: false, error: unauthenticated ? 'Sign in first' : 'Leads could not be loaded' });
+    return res.status(unauthenticated ? 401 : 424).json({ ok: false, error: unauthenticated ? 'Sign in first' : 'Leads could not be loaded' });
   }
 }
 
@@ -167,7 +167,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const delivered = stored.status === 'fulfilled' || (forwarded.status === 'fulfilled' && forwarded.value);
   if (!delivered) {
     console.error('Lead delivery failed', stored.status === 'rejected' ? stored.reason : '', forwarded.status === 'rejected' ? forwarded.reason : '');
-    return res.status(502).json({ ok: false, error: 'Lead delivery failed' });
+    return res.status(424).json({ ok: false, error: 'Lead delivery failed' });
   }
   return res.status(200).json({ ok: true });
 }

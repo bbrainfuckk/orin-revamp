@@ -12,6 +12,7 @@ import { handleSocial } from './social-dispatch';
 import { handleCommunications } from './communications-dispatch';
 import { handleCommerce } from './commerce';
 import { handleOrinApi } from './orin-api';
+import { handleConnectionHealth } from './connection-health';
 
 type ApiRequest = {
   method?: string;
@@ -70,6 +71,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         res.setHeader('X-RateLimit-Reset', String(rateLimit.resetSeconds));
       }
       return res.status(status).json({ ok: false, error, message, requestId });
+    }
+  }
+  if (provider === 'health') {
+    // Tests every connected service with its saved sign-in and says which ones still work.
+    res.setHeader('Cache-Control', 'no-store');
+    try { return res.status(200).json(await handleConnectionHealth(req)); }
+    catch (cause) {
+      const error = cause instanceof Error ? cause.message : '';
+      const status = error === 'UNAUTHENTICATED' ? 401 : error === 'FORBIDDEN' ? 403 : error === 'METHOD_NOT_ALLOWED' ? 405 : error === 'INVALID_REQUEST' ? 400 : 503;
+      return res.status(status).json({ ok: false, error: status === 401 ? 'Sign in again to continue.' : status === 403 ? 'Your workspace role cannot test connections.' : 'The connection test could not run. Try again in a moment.' });
     }
   }
   if (provider === 'commerce') {
