@@ -357,7 +357,7 @@ export function AutomationsPage() {
   return (
     <div className="workspace-page">
       <header className="workspace-page-heading">
-        <div><span>Automations</span><h1>Turn a conversation into the next action.</h1><p>Tag customers, create follow-ups, alert a teammate, or deliver a signed event.</p></div>
+        <div><h1>Automations</h1><p>Tag customers, create follow-ups, alert a teammate, or deliver a signed event.</p></div>
         {canEdit && <button type="button" className="workspace-primary-action" onClick={() => setOpen(true)}><Plus aria-hidden="true" /> New automation</button>}
       </header>
       {error && <p className="workspace-inline-error" role="alert">{error}</p>}

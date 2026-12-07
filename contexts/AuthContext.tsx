@@ -23,6 +23,16 @@ type AuthContextValue = {
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+const listKey = (uid: string) => `orin.workspaces.${uid}`;
+const activeKey = (uid: string) => `orin.activeWorkspace.${uid}`;
+
+// The workspace list this browser saw last, so the app opens at once and checks access in the background.
+function rememberedWorkspaces(uid: string): WorkspaceIdentity[] {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(listKey(uid)) || '[]');
+    return Array.isArray(value) ? value.filter((item) => item && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.role === 'string') : [];
+  } catch { return []; }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -57,7 +67,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        setLoading(true);
+        const pick = (list: WorkspaceIdentity[], fallbackId = '') => {
+          const savedId = window.localStorage.getItem(activeKey(nextUser.uid)) || '';
+          return list.find((candidate) => candidate.id === savedId) || list.find((candidate) => candidate.id === fallbackId) || list[0] || null;
+        };
+        const remembered = rememberedWorkspaces(nextUser.uid);
+        setWorkspaces(remembered);
+        setWorkspace(pick(remembered));
+        setLoading(!remembered.length);
         try {
           const personalWorkspace = isOrinBootstrapOwner(nextUser)
             ? await ensurePersonalWorkspace(db, nextUser)
@@ -65,21 +82,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!active) return;
           const accessible = await loadAccessibleWorkspaces(nextUser);
           if (!active) return;
-          if (!accessible.length) {
-            setError('This account has no ORIN AI workspace yet. Workspaces open after a walkthrough. Book one below, or sign in with the email that was invited.');
-            setLoading(false);
-            return;
+          if (JSON.stringify(accessible) !== JSON.stringify(remembered)) {
+            const nextWorkspace = pick(accessible, personalWorkspace?.id);
+            try {
+              window.localStorage.setItem(listKey(nextUser.uid), JSON.stringify(accessible));
+              if (nextWorkspace) window.localStorage.setItem(activeKey(nextUser.uid), nextWorkspace.id);
+            } catch { /* Remembering the list is optional. */ }
+            setWorkspaces(accessible);
+            setWorkspace(nextWorkspace);
           }
-          const savedWorkspaceId = window.localStorage.getItem(`orin.activeWorkspace.${nextUser.uid}`) || '';
-          const nextWorkspace = accessible.find((candidate) => candidate.id === savedWorkspaceId)
-            || (personalWorkspace ? accessible.find((candidate) => candidate.id === personalWorkspace.id) : null)
-            || accessible[0]
-            || null;
-          setWorkspaces(accessible);
-          setWorkspace(nextWorkspace);
-          setError('');
+          setError(accessible.length ? '' : 'This account has no ORIN AI workspace yet. Workspaces open after a walkthrough. Book one below, or sign in with the email that was invited.');
         } catch (cause) {
-          if (!active) return;
+          // A failed check keeps the remembered list: the server and the database rules still decide what can be read.
+          if (!active || remembered.length) return;
           setError(cause instanceof Error ? cause.message : 'Your workspace could not be prepared.');
         } finally {
           if (active) setLoading(false);
@@ -108,7 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     switchWorkspace: (workspaceId: string) => {
       const nextWorkspace = workspaces.find((candidate) => candidate.id === workspaceId);
       if (!nextWorkspace || !user) return;
-      window.localStorage.setItem(`orin.activeWorkspace.${user.uid}`, nextWorkspace.id);
+      window.localStorage.setItem(activeKey(user.uid), nextWorkspace.id);
       setWorkspace(nextWorkspace);
     },
     signInWithEmail: async (email: string, password: string) => {
@@ -122,6 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await signInWithPopup(auth, googleProvider);
     },
     signOut: async () => {
+      try { if (user) window.localStorage.removeItem(listKey(user.uid)); } catch { /* Nothing was remembered. */ }
       if (auth) await firebaseSignOut(auth);
     },
   }), [error, loading, user, workspace, workspaces]);

@@ -58,7 +58,7 @@ export function AnalyticsPage() {
   return (
     <div className="workspace-page">
       <header className="workspace-page-heading">
-        <div><span>Analytics</span><h1>Know what ORIN AI is changing.</h1><p>Every number comes from verified workspace activity within the selected period.</p></div>
+        <div><h1>Analytics</h1><p>Every number comes from verified workspace activity within the selected period.</p></div>
         <div className="analytics-controls"><div className="analytics-view" role="group" aria-label="Analytics detail"><button type="button" aria-pressed={!advanced} onClick={() => setAdvanced(false)}>Overview</button><button type="button" aria-pressed={advanced} onClick={() => setAdvanced(true)}>Advanced</button></div><div className="analytics-range" role="group" aria-label="Analytics period">{analyticsDays.map((option) => <button key={option} type="button" aria-pressed={days === option} onClick={() => setDays(option)}>{option} days</button>)}</div></div>
       </header>
       {error && <p className="workspace-inline-error" role="alert">{error}</p>}

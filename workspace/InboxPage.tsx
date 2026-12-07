@@ -367,7 +367,7 @@ export function InboxPage() {
 
   return (
     <div className="workspace-page inbox-page">
-      <header className="workspace-page-heading"><div><span>Inbox</span><h1>Every conversation, in one place.</h1><p>Messages appear here only after a verified channel begins delivering real conversations.</p></div></header>
+      <header className="workspace-page-heading"><div><h1>Inbox</h1><p>Messages appear here only after a verified channel begins delivering real conversations.</p></div></header>
       {error && <p className="workspace-inline-error" role="alert">{error}</p>}
       {!loading && !conversations.length ? (
         <section className="workspace-empty"><span><Inbox aria-hidden="true" /></span><h2>The inbox is ready for a connection</h2><p>Connect a customer channel, then test a conversation before going live.</p><Link className="workspace-secondary-action" to="/app/integrations">View integrations</Link></section>

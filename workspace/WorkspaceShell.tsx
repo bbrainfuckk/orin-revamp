@@ -21,25 +21,35 @@ import {
 } from 'lucide-react';
 import { collection, limit, onSnapshot, query, where, type Timestamp } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../services/firebase';
 
-const navigation = [
+type NavItem = { to: string; label: string; icon: typeof Bot; end?: boolean };
+const navigation: NavItem[] = [
   { to: '/app', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/app/agents', label: 'AI agents', icon: Bot },
   { to: '/app/inbox', label: 'Inbox', icon: Inbox },
   { to: '/app/contacts', label: 'Contacts', icon: ContactRound },
   { to: '/app/automations', label: 'Automations', icon: Workflow },
+  { to: '/app/integrations', label: 'Integrations', icon: Network },
+];
+// Screens a team opens now and then stay one click away under More.
+const moreNavigation: NavItem[] = [
   { to: '/app/publishing', label: 'Publishing', icon: Send },
   { to: '/app/communications', label: 'Voice & SMS', icon: Volume2 },
   { to: '/app/commerce', label: 'Commerce', icon: ShoppingBag },
-  { to: '/app/integrations', label: 'Integrations', icon: Network },
   { to: '/app/analytics', label: 'Analytics', icon: ChartNoAxesCombined },
   { to: '/app/logs', label: 'Logs', icon: ListTree },
   { to: '/app/docs', label: 'Docs', icon: BookOpen },
   { to: '/app/credentials', label: 'Credentials', icon: KeyRound },
 ];
+const navLink = ({ to, label, icon: Icon, end }: NavItem) => (
+  <NavLink key={to} to={to} end={end} aria-label={label} title={label} className={({ isActive }) => isActive ? 'is-active' : ''}>
+    <Icon aria-hidden="true" />
+    <span>{label}</span>
+  </NavLink>
+);
 
 type WorkspaceNotification = {
   id: string;
@@ -62,6 +72,11 @@ export function WorkspaceShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try { return localStorage.getItem('orin.sidebar.collapsed') === 'true'; } catch { return false; }
   });
+  const { pathname } = useLocation();
+  const [moreOpen, setMoreOpen] = useState(() => {
+    try { return localStorage.getItem('orin.sidebar.more') === 'true'; } catch { return false; }
+  });
+  const showMore = moreOpen || moreNavigation.some((item) => pathname.startsWith(item.to));
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState<WorkspaceNotification[]>([]);
@@ -71,6 +86,10 @@ export function WorkspaceShell() {
   useEffect(() => {
     try { localStorage.setItem('orin.sidebar.collapsed', String(sidebarCollapsed)); } catch { /* Preference storage is optional. */ }
   }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    try { localStorage.setItem('orin.sidebar.more', String(moreOpen)); } catch { /* Preference storage is optional. */ }
+  }, [moreOpen]);
 
   useEffect(() => {
     if (!db || !user || !workspace) {
@@ -134,12 +153,12 @@ export function WorkspaceShell() {
         </button>
 
         <nav className="workspace-nav" aria-label="Workspace navigation">
-          {navigation.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={to} to={to} end={end} aria-label={label} title={label} className={({ isActive }) => isActive ? 'is-active' : ''}>
-              <Icon aria-hidden="true" />
-              <span>{label}</span>
-            </NavLink>
-          ))}
+          {navigation.map(navLink)}
+          <button type="button" className="workspace-nav__more" aria-expanded={showMore} title="More" onClick={() => setMoreOpen(!showMore)}>
+            <ChevronDown aria-hidden="true" />
+            <span>More</span>
+          </button>
+          {showMore && moreNavigation.map(navLink)}
         </nav>
 
         <div className="workspace-sidebar__bottom">
@@ -156,13 +175,11 @@ export function WorkspaceShell() {
 
       <section className="workspace-main">
         <header className="workspace-topbar">
-          <span>ORIN AI workspace</span>
           <div className="workspace-topbar__actions">
             <button type="button" className="workspace-topbar__workspace" aria-expanded={workspaceMenuOpen} onClick={() => setWorkspaceMenuOpen((open) => !open)}><span>{workspace?.name || 'Workspace'}</span><ChevronDown aria-hidden="true" /></button>
             <button type="button" className="workspace-notification-button" aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}>
               <Bell aria-hidden="true" />{unreadCount > 0 && <small>{Math.min(unreadCount, 9)}</small>}
             </button>
-            <span className="workspace-topbar__status"><i /> Workspace private</span>
           </div>
           {workspaceMenuOpen && <div className="workspace-mobile-menu" aria-label="Available workspaces">{workspaces.map((candidate) => <button type="button" key={candidate.id} className={candidate.id === workspace?.id ? 'is-active' : ''} onClick={() => { switchWorkspace(candidate.id); setWorkspaceMenuOpen(false); }}><span><strong>{candidate.name}</strong><small>{roleLabel(candidate.role)}</small></span>{candidate.id === workspace?.id && <Check aria-hidden="true" />}</button>)}</div>}
           {notificationsOpen && <section className="workspace-notifications" aria-label="Notifications">

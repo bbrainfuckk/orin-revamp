@@ -172,7 +172,7 @@ export function ContactsPage() {
   return (
     <div className="workspace-page">
       <header className="workspace-page-heading">
-        <div><span>Contacts</span><h1>A continuous customer record.</h1><p>Everyone who wrote in, plus the people you add. Open a contact to update the details, the stage and the tags.</p></div>
+        <div><h1>Contacts</h1><p>Everyone who wrote in, plus the people you add. Open a contact to update the details, the stage and the tags.</p></div>
         {canEdit && <button type="button" className="workspace-primary-action" onClick={() => open()}><Plus aria-hidden="true" /> Add contact</button>}
       </header>
       {error && <p className="workspace-inline-error" role="alert">{error}</p>}

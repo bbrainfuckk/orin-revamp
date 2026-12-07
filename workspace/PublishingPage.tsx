@@ -8,10 +8,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { db, storage } from '../services/firebase';
 
 const channels = [
-  ['facebook', 'Facebook', 'oauth'], ['instagram', 'Instagram', 'oauth'], ['tiktok', 'TikTok', 'oauth'], ['youtube', 'YouTube', 'oauth'],
-  ['linkedin', 'LinkedIn', 'token'], ['threads', 'Threads', 'token'], ['pinterest', 'Pinterest', 'oauth'], ['x', 'X', 'token'],
-  ['google_business', 'Google Business', 'oauth'], ['reddit', 'Reddit', 'approval'], ['bluesky', 'Bluesky', 'token'],
-  ['mastodon', 'Mastodon', 'token'], ['telegram', 'Telegram', 'token'],
+  ['facebook', 'Facebook', 'oauth'], ['instagram', 'Instagram', 'oauth'], ['linkedin', 'LinkedIn', 'token'], ['threads', 'Threads', 'token'],
+  ['x', 'X', 'token'], ['bluesky', 'Bluesky', 'token'], ['mastodon', 'Mastodon', 'token'], ['telegram', 'Telegram', 'token'],
 ] as const;
 type ChannelId = typeof channels[number][0];
 type SocialPost = { id: string; text: string; mediaUrl: string; status: string; targets: Array<{ provider: ChannelId }>; scheduledAt?: Timestamp; recurrence: string; runNumber: number; maxRuns: number };
@@ -188,7 +186,7 @@ export function PublishingPage() {
 
   return <section className="workspace-page publishing-page">
     <header className="workspace-page-heading">
-      <div><span>ORIN Social</span><h1>One post. Every channel.</h1><p>Publish immediately or let ORIN run the campaign on schedule.</p></div>
+      <div><h1>Publishing</h1><p>Publish immediately or let ORIN run the campaign on schedule.</p></div>
       <Link className="workspace-secondary-action" to="/app/integrations">Connect channels <ExternalLink /></Link>
     </header>
 
@@ -279,7 +277,7 @@ export function PublishingPage() {
           <div className="publishing-channel-heading"><strong>Choose channels</strong><button type="button" disabled={!connectedTargets.length} onClick={() => { setTargets(connectedTargets); setError(''); }}>Select all connected</button></div>
           <div className="publishing-channel-grid">{channels.map(([id, label, mode]) => {
             const connected = connections.has(id); const selected = targets.includes(id);
-            return <button type="button" key={id} aria-disabled={!connected} className={`${selected ? 'is-selected' : ''} ${connected ? 'is-connected' : 'is-unavailable'}`} onClick={() => toggleTarget(id, label)}><span><ServiceIcon service={id} label={label} /></span><strong>{label}</strong><small>{connected ? 'Ready' : mode === 'token' ? 'Connect with BYOK' : mode === 'approval' ? 'Approval required' : 'OAuth approval'}</small>{selected && <Check />}</button>;
+            return <button type="button" key={id} aria-disabled={!connected} className={`${selected ? 'is-selected' : ''} ${connected ? 'is-connected' : 'is-unavailable'}`} onClick={() => toggleTarget(id, label)}><span><ServiceIcon service={id} label={label} /></span><strong>{label}</strong><small>{connected ? 'Ready' : mode === 'token' ? 'Connect with BYOK' : 'Connect Meta first'}</small>{selected && <Check />}</button>;
           })}</div>
         </fieldset>
 
@@ -315,7 +313,7 @@ export function PublishingPage() {
 
       <aside className="publishing-channels">
         <header><span>Connections</span><h2>Your channels</h2><p>Managed OAuth first. BYOK remains available for open networks.</p></header>
-        {channels.map(([id, label, mode]) => <article key={id}><span><ServiceIcon service={id} label={label} /></span><div><strong>{label}</strong><small>{connections.has(id) ? 'Healthy and ready' : mode === 'token' ? 'Direct connection available' : mode === 'approval' ? 'Partner approval required' : 'ORIN app approval required'}</small></div>{connections.has(id) ? <div className="publishing-connection-actions"><em><i /> Live</em>{mode === 'token' && <button type="button" disabled={busy} onClick={() => void disconnect(id)}>Disconnect</button>}</div> : mode === 'token' ? <button type="button" onClick={() => { setConnectProvider(id); setCredential({}); setError(''); setNotice(''); }}>Connect</button> : <Link className="publishing-manage-link" to="/app/integrations">Setup</Link>}</article>)}
+        {channels.map(([id, label, mode]) => <article key={id}><span><ServiceIcon service={id} label={label} /></span><div><strong>{label}</strong><small>{connections.has(id) ? 'Healthy and ready' : mode === 'token' ? 'Direct connection available' : 'Connect Meta in Integrations'}</small></div>{connections.has(id) ? <div className="publishing-connection-actions"><em><i /> Live</em>{mode === 'token' && <button type="button" disabled={busy} onClick={() => void disconnect(id)}>Disconnect</button>}</div> : mode === 'token' ? <button type="button" onClick={() => { setConnectProvider(id); setCredential({}); setError(''); setNotice(''); }}>Connect</button> : <Link className="publishing-manage-link" to="/app/integrations">Setup</Link>}</article>)}
       </aside>
     </div>
 

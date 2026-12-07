@@ -170,7 +170,7 @@ export function DocumentationPage() {
   return (
     <section className="workspace-page docs-page">
       <header className="workspace-page-heading">
-        <div><span>Documentation</span><h1>Build with ORIN AI.</h1><p>Guided operations for teams. Exact contracts and integration truth for developers.</p></div>
+        <div><h1>Docs</h1><p>Guided operations for teams. Exact contracts and integration truth for developers.</p></div>
         <a className="workspace-secondary-action" href="/downloads/orin-ai-skill.zip" download><Download aria-hidden="true" /> Frontier-model skill</a>
       </header>
 

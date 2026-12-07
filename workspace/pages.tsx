@@ -131,10 +131,10 @@ function runWhatsAppEmbeddedSignup(sdk: FacebookSdk, configId: string) {
   });
 }
 
-function PageHeading({ eyebrow, title, body, action }: { eyebrow: string; title: string; body: string; action?: React.ReactNode }) {
+function PageHeading({ title, body, action }: { title: string; body: string; action?: React.ReactNode }) {
   return (
     <header className="workspace-page-heading">
-      <div><span>{eyebrow}</span><h1>{title}</h1><p>{body}</p></div>
+      <div><h1>{title}</h1><p>{body}</p></div>
       {action}
     </header>
   );
@@ -297,8 +297,7 @@ export function OverviewPage() {
   return (
     <div className="workspace-page">
       <PageHeading
-        eyebrow="Overview"
-        title={`Good to have you here, ${firstName}.`}
+        title="Overview"
         body="Build the front desk, connect the places customers reach you, then publish when every answer is ready."
       />
       {error && <p className="workspace-inline-error" role="alert">{error}</p>}
@@ -355,7 +354,7 @@ export function AgentsPage() {
 
   return (
     <div className="workspace-page">
-      <PageHeading eyebrow="AI agents" title="Your customer-facing team." body="Each AI has its own knowledge, voice, responsibilities, rules, and channel access." action={<Link className="workspace-primary-action" to="/app/agents/new"><Plus aria-hidden="true" /> Create AI</Link>} />
+      <PageHeading title="AI agents" body="Each AI has its own knowledge, voice, responsibilities, rules, and channel access." action={<Link className="workspace-primary-action" to="/app/agents/new"><Plus aria-hidden="true" /> Create AI</Link>} />
       {agents.length ? (
         <section className="agent-list" aria-label="Saved AI agents">
           {agents.map((agent) => (
@@ -1096,6 +1095,9 @@ export function IntegrationsPage() {
     }
   };
 
+  const openIntegrations = integrations.filter((integration) => ['meta', 'website', 'n8n', 'webhook'].includes(integration.id)
+    || capabilities[integration.id]?.authorizationReady
+    || connections.some((connection) => connection.provider === integration.id));
   const availabilityCopy = (integration: IntegrationCatalogItem) => {
     const saved = connections.find((connection) => connection.provider === integration.id);
     if (integration.id === 'meta' && saved?.authorizationStatus === 'authorized' && saved.pageNames?.length) {
@@ -1182,7 +1184,7 @@ export function IntegrationsPage() {
 
   return (
     <div className="workspace-page">
-      <PageHeading eyebrow="Integrations" title="Sign in. Sync. Start serving customers." body="ORIN AI securely discovers eligible accounts and completes the channel setup behind the scenes." />
+      <PageHeading title="Integrations" body="ORIN AI securely discovers eligible accounts and completes the channel setup behind the scenes." />
       {['meta', 'shopify', 'tiktok', 'lazada', 'shopee'].includes(oauthProvider || '') && oauthStatus && (
         <section className={`integration-result is-${oauthStatus === 'authorized' ? 'success' : 'attention'}`} role="status">
           <strong>{oauthStatus === 'authorized' ? `${oauthProvider === 'shopify' ? 'Shopify' : oauthProvider === 'tiktok' ? 'TikTok' : oauthProvider === 'lazada' ? 'Lazada' : oauthProvider === 'shopee' ? 'Shopee' : 'Meta'} account synced.` : oauthStatus === 'cancelled' ? 'Authorization was cancelled.' : 'The connection needs another step.'}</strong>
@@ -1241,7 +1243,7 @@ export function IntegrationsPage() {
         </section>
       )}
       <section className="integration-list">
-        {integrations.map((integration) => (
+        {openIntegrations.map((integration) => (
           <article key={integration.id}>
             <span className="integration-list__icon"><ServiceIcon service={integration.id} label={integration.name} /></span>
             <div><strong>{integration.name}</strong><p>{integration.body}</p></div>
@@ -1250,6 +1252,7 @@ export function IntegrationsPage() {
           </article>
         ))}
       </section>
+      {openIntegrations.length < integrations.length && <p className="integration-list__later">Not available yet: {integrations.filter((integration) => !openIntegrations.includes(integration)).map((integration) => integration.name).join(', ')}.</p>}
       {error && <p className="workspace-inline-error" role="alert">{error}</p>}
 
       {selected && (
@@ -1628,7 +1631,7 @@ export function SettingsPage() {
 
   return (
     <div className="workspace-page">
-      <PageHeading eyebrow="Settings" title="Build the team around your customers." body="Invite people, assign clear access, and keep every workspace private by default." />
+      <PageHeading title="Settings" body="Invite people, assign clear access, and keep every workspace private by default." />
       <section className="settings-panel">
         <div><span><Settings aria-hidden="true" /></span><div><strong>Account</strong><p>{user?.email}</p></div><span className="settings-panel__verified"><Check aria-hidden="true" /> Google verified</span></div>
         <div><span><Network aria-hidden="true" /></span><div><strong>Workspace</strong><p>{workspace?.name || 'My workspace'} · {workspace?.role || 'member'}</p></div><span className="settings-panel__verified"><ShieldCheck aria-hidden="true" /> Private</span></div>

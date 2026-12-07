@@ -80,11 +80,11 @@ export default function CredentialsPage() {
     }
   };
 
-  if (!isOwner) return <div className="workspace-page"><header className="workspace-page-heading"><div><span>Security</span><h1>Credentials are owner-only.</h1><p>Ask the workspace owner to manage provider and API access.</p></div></header></div>;
+  if (!isOwner) return <div className="workspace-page"><header className="workspace-page-heading"><div><h1>Credentials are owner-only.</h1><p>Ask the workspace owner to manage provider and API access.</p></div></header></div>;
 
   return (
     <div className="workspace-page credentials-page">
-      <header className="workspace-page-heading"><div><span>Security</span><h1>Credentials</h1><p>One protected view for connected providers, BYOK models, automation access, and ORIN API keys.</p></div></header>
+      <header className="workspace-page-heading"><div><h1>Credentials</h1><p>One protected view for connected providers, BYOK models, automation access, and ORIN API keys.</p></div></header>
       {!unlocked ? <section className="credentials-lock">
         <span><LockKeyhole aria-hidden="true" /></span>
         <div><small>Owner verification</small><h2>Confirm it’s you.</h2><p>ORIN uses your Google account again instead of creating a weaker second password.</p></div>

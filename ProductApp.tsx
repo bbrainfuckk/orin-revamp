@@ -17,6 +17,8 @@ const DocumentationPage = lazy(() => import('./workspace/DocumentationPage').the
 const CredentialsPage = lazy(() => import('./workspace/CredentialsPage'));
 const LogsPage = lazy(() => import('./workspace/LogsPage').then((module) => ({ default: module.LogsPage })));
 const loadPages = () => import('./workspace/pages');
+// Fetch the workspace frame while the sign-in is being restored, not after it.
+if (window.location.pathname.startsWith('/app')) void import('./workspace/WorkspaceShell');
 const OverviewPage = lazy(() => loadPages().then((module) => ({ default: module.OverviewPage })));
 const AgentsPage = lazy(() => loadPages().then((module) => ({ default: module.AgentsPage })));
 const IntegrationsPage = lazy(() => loadPages().then((module) => ({ default: module.IntegrationsPage })));

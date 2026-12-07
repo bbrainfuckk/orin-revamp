@@ -127,7 +127,7 @@ export function CommercePage() {
 
   return (
     <div className="workspace-page commerce-page">
-      <header className="workspace-page-heading"><div><span>Commerce CRM</span><h1>Sell inside the conversation.</h1><p>Own the catalog, build the order in Messenger, and let verified payment events update the CRM.</p></div></header>
+      <header className="workspace-page-heading"><div><h1>Commerce</h1><p>Own the catalog, build the order in Messenger, and let verified payment events update the CRM.</p></div></header>
       {error && <p className="workspace-inline-error" role="alert">{error}</p>}
       {notice && <p className="commerce-notice"><Check aria-hidden="true" /> {notice}</p>}
 

@@ -74,7 +74,7 @@ export function LogsPage() {
 
   return (
     <section className="workspace-page logs-page">
-      <header className="workspace-page-heading"><div><span>Operations</span><h1>See what ORIN AI is doing.</h1><p>A live, sanitized record of AI routing, customer operations, delivery, handoff, and CRM activity.</p></div><span className="logs-live"><Radio aria-hidden="true" /> Live</span></header>
+      <header className="workspace-page-heading"><div><h1>Logs</h1><p>A live, sanitized record of AI routing, customer operations, delivery, handoff, and CRM activity.</p></div><span className="logs-live"><Radio aria-hidden="true" /> Live</span></header>
       {error && <p className="workspace-inline-error" role="alert">{error}</p>}
 
       <section className="logs-metrics" aria-label="Operations summary">
