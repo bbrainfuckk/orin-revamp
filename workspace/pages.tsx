@@ -449,6 +449,15 @@ const integrations: IntegrationCatalogItem[] = [
   { id: 'webhook', name: 'Verified webhook', body: 'Send signed automation events to your HTTPS endpoint', setupLabel: 'Destination name', options: [], initialStatus: 'configuration_required' },
 ];
 
+// Connections that are set up on another page: what to call them, where to fix them and how to remove them.
+function ownerOf(id: string): { kind: string; fix: string; remove: [string, Record<string, string>] } | null {
+  if (id.startsWith('ai_')) return { kind: 'AI model key', fix: '/app/agents', remove: ['/api/agents/ai', { action: 'disconnect', provider: id.slice(3) }] };
+  if (id.startsWith('social_')) return { kind: 'Publishing', fix: '/app/publishing', remove: ['/api/social/disconnect', { provider: id.slice(7) }] };
+  if (id.startsWith('comms_')) return { kind: 'Voice and SMS', fix: '/app/communications', remove: ['/api/communications/disconnect', { provider: id.slice(6) }] };
+  if (id === 'paymongo') return { kind: 'Payments', fix: '/app/commerce', remove: ['/api/commerce/disconnect', {}] };
+  return null;
+}
+
 const statusCopy: Record<IntegrationStatus, string> = {
   authorization_required: 'Authorization required',
   configuration_required: 'Configuration required',
@@ -1092,6 +1101,7 @@ export function IntegrationsPage() {
     if (integration.id === 'meta' && saved?.authorizationStatus === 'authorized' && saved.pageNames?.length) {
       return `${saved.pageNames.length} Page${saved.pageNames.length === 1 ? '' : 's'}${saved.instagramAccountCount ? ` · ${saved.instagramAccountCount} Instagram` : ''}`;
     }
+    if (saved?.health === 'failing') return 'Needs attention';
     if (saved?.status === 'connected' && saved.health === 'healthy') return 'Connected';
     if (saved?.authorizationStatus === 'authorized') {
       if (saved.health === 'identity_verified') return 'Account synced · messaging review';
@@ -1152,6 +1162,16 @@ export function IntegrationsPage() {
         });
         const result = await response.json().catch(() => ({})) as { error?: string };
         if (!response.ok) throw new Error(result.error || `The ${connection.provider} connection could not be removed.`);
+      } else if (ownerOf(connection.id)) {
+        // Keys and sign-ins saved on other pages are removed by their own service, so the stored secret goes too.
+        const [endpoint, payload] = ownerOf(connection.id)!.remove;
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` },
+          body: JSON.stringify({ workspaceId: workspace.id, ...payload }),
+        });
+        const result = await response.json().catch(() => ({})) as { error?: string };
+        if (!response.ok) throw new Error(result.error || 'The connection could not be removed.');
       } else {
         await deleteDoc(doc(db, 'workspaces', workspace.id, 'connections', connection.id));
       }
@@ -1206,7 +1226,7 @@ export function IntegrationsPage() {
             return (
               <article key={connection.id}>
                 <span className="connection-list__mark"><ServiceIcon service={connection.provider} label={catalogItem?.name || connection.provider} /></span>
-                <div><strong>{connection.displayName}</strong><p>{catalogItem?.name || connection.provider}{connection.desiredChannels.length ? ` · ${connection.desiredChannels.join(', ')}` : ''}{connection.agentId ? ` · ${websiteAgents.find((agent) => agent.id === connection.agentId)?.name || 'Assigned ORIN AI'}` : ''}</p>{metaAccounts.length > 0 && <ul className="connection-list__accounts" aria-label="Connected Meta accounts">{metaAccounts.map((account) => <li key={`${account.type}-${account.name}`}>{account.avatar ? <img src={account.avatar} alt="" referrerPolicy="no-referrer" /> : <ServiceIcon service={account.type === 'Instagram' ? 'instagram' : 'facebook'} label={account.type} />}<span><small>{account.type}</small>{account.name}</span>{account.id && <select aria-label={`AI for ${account.name}`} value={connection.pageAgentIds?.[account.id] || connection.agentId || ''} disabled={!canEditConnections} onChange={(event) => void assignMetaPageAgent(account.id, event.currentTarget.value)}><option value="">Choose AI</option>{websiteAgents.filter((agent) => agent.readiness >= 6 && agent.channels.includes('Messenger')).map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}</select>}</li>)}</ul>}{connection.health === 'failing' && connection.healthNote && <p className="connection-list__note">{connection.healthNote}</p>}</div>
+                <div><strong>{connection.displayName}</strong><p>{catalogItem?.name || ownerOf(connection.id)?.kind || connection.provider}{connection.desiredChannels.length ? ` · ${connection.desiredChannels.join(', ')}` : ''}{connection.agentId ? ` · ${websiteAgents.find((agent) => agent.id === connection.agentId)?.name || 'Assigned ORIN AI'}` : ''}</p>{metaAccounts.length > 0 && <ul className="connection-list__accounts" aria-label="Connected Meta accounts">{metaAccounts.map((account) => <li key={`${account.type}-${account.name}`}>{account.avatar ? <img src={account.avatar} alt="" referrerPolicy="no-referrer" /> : <ServiceIcon service={account.type === 'Instagram' ? 'instagram' : 'facebook'} label={account.type} />}<span><small>{account.type}</small>{account.name}</span>{account.id && <select aria-label={`AI for ${account.name}`} value={connection.pageAgentIds?.[account.id] || connection.agentId || ''} disabled={!canEditConnections} onChange={(event) => void assignMetaPageAgent(account.id, event.currentTarget.value)}><option value="">Choose AI</option>{websiteAgents.filter((agent) => agent.readiness >= 6 && agent.channels.includes('Messenger')).map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}</select>}</li>)}</ul>}{connection.health === 'failing' && connection.healthNote && <p className="connection-list__note">{connection.healthNote}{ownerOf(connection.id) && <> <Link to={ownerOf(connection.id)!.fix}>Fix it</Link></>}</p>}</div>
                 <span className={`connection-status is-${connection.health === 'failing' ? 'attention_required' : connection.status}`}>{connection.health === 'failing' ? 'Needs attention' : connection.authorizationStatus === 'authorized'
                   ? connection.health === 'healthy' ? 'Connected'
                     : connection.health === 'identity_verified' ? 'Account synced · access review'
