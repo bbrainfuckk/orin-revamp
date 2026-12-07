@@ -17,7 +17,8 @@ jobs:
           for try in 1 2 3; do
             code=$(curl -s -o status.json -w '%{http_code}' --max-time 20 https://orin.idra-ai.com/api/health || true)
             echo "try $try: HTTP $code $(head -c 300 status.json 2>/dev/null)"
-            [ "$code" = "200" ] && exit 0
+            # The body is checked too: a missing route would answer 200 with the site's home page.
+            [ "$code" = "200" ] && grep -q '"ok":true' status.json && exit 0
             sleep 30
           done
           exit 1
