@@ -84,4 +84,16 @@ assert.deepEqual(await firstUsableReply([route('set', 'no', 'no')]), { generatio
 console.warn = quiet;
 assert.deepEqual(called, ['set', 'set', 'set', 'set', 'fallback', 'set', 'fallback', 'set', 'set']);
 
+// With the workspace's own OpenAI key the model list holds only what that key can call in chat; without the key, or
+// when OpenAI does not answer, it is the whole shared list.
+let openAiAnswers = true;
+globalThis.fetch = (async (url: RequestInfo | URL) => String(url).includes('ai-gateway')
+  ? new Response(JSON.stringify({ data: ['openai/gpt-6-luna', 'openai/gpt-6-luna-fast', 'openai/gpt-5-codex', 'anthropic/claude-test'].map((id) => ({ id, name: id, type: 'language' })) }))
+  : new Response(JSON.stringify({ data: [{ id: 'gpt-6-luna' }, { id: 'gpt-5-codex' }, { id: 'text-embedding-3-small' }] }), { status: openAiAnswers ? 200 : 500 })) as typeof fetch;
+assert.deepEqual((await getAiModelCatalog('openai', 'test-key')).map((model) => model.id), ['openai/gpt-6-luna']);
+assert.equal((await getAiModelCatalog('openai')).length, 3);
+openAiAnswers = false;
+assert.equal((await getAiModelCatalog('openai', 'test-key')).length, 3);
+globalThis.fetch = realFetch;
+
 console.log('Secure multi-model routing and scheduled follow-up boundaries passed.');

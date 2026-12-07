@@ -627,6 +627,7 @@ async function generateReply(
       AI_PROVIDER_NO_CREDIT: 'The AI provider account behind this key has no credit left. Top it up, or switch the AI model.',
       AI_CREDENTIAL_REJECTED: 'The AI provider rejected the saved key. Reconnect it under AI model.',
       AI_RATE_LIMITED: 'The AI provider is rate limiting this key. Try again shortly.',
+      AI_MODEL_NOT_FOUND: 'The AI provider does not have the chosen model for this key. Pick another model under AI model.',
       AI_DAILY_LIMIT_REACHED: 'This AI reached its daily token limit. Raise it under AI model.',
       AI_GATEWAY_NOT_READY: 'The built-in AI route is not switched on for this ORIN account yet.',
       AI_BUDGET_EXCEEDED: 'The built-in AI route has used up its credit.',

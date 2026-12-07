@@ -5825,7 +5825,7 @@ async function compatibleGeneration(credential, modelId, system, history, messag
   }
   if (!response.ok) {
     console.warn("AI provider rejected the request", { provider: credential.provider, model: directModel, status: response.status });
-    throw new Error(response.status === 401 || response.status === 403 ? "AI_CREDENTIAL_REJECTED" : response.status === 402 ? "AI_PROVIDER_NO_CREDIT" : response.status === 429 ? "AI_RATE_LIMITED" : "AI_PROVIDER_UNAVAILABLE");
+    throw new Error(response.status === 401 || response.status === 403 ? "AI_CREDENTIAL_REJECTED" : response.status === 402 ? "AI_PROVIDER_NO_CREDIT" : response.status === 429 ? "AI_RATE_LIMITED" : response.status === 404 ? "AI_MODEL_NOT_FOUND" : "AI_PROVIDER_UNAVAILABLE");
   }
   const text = clean7(payload.choices?.[0]?.message?.content, 4e3);
   const inputTokens = Number(payload.usage?.prompt_tokens || estimatedTokens(system + proof + message));

@@ -75,7 +75,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       workspaceId = authorized.workspaceId;
       if (action === 'models') {
         if (provider && provider !== 'managed' && !providerSet.has(provider)) throw new Error('INVALID_PROVIDER');
-        const credential = provider === 'agentrouter' || provider === 'qwen'
+        const credential = provider === 'agentrouter' || provider === 'qwen' || provider === 'openai'
           ? await readAiCredential(projectId, accessToken, workspaceId, provider as AiProviderId)
           : null;
         const models = await getAiModelCatalog(provider === 'managed' ? '' : provider, credential?.apiKey || '');

@@ -178,7 +178,7 @@ export async function getAiModelCatalog(provider = '', apiKey = ''): Promise<AiM
     return qwenModels.filter((model) => available.has(model.id)).map((model) => ({ ...model, id: `qwen/${model.id}`, provider: 'qwen' }));
   }
   if (modelCache.expiresAt > Date.now() && modelCache.models.length) {
-    return provider ? modelCache.models.filter((model) => model.provider === provider) : modelCache.models;
+    return callableWithOwnKey(provider, apiKey, provider ? modelCache.models.filter((model) => model.provider === provider) : modelCache.models);
   }
   const response = await fetch('https://ai-gateway.vercel.sh/v1/models', { signal: AbortSignal.timeout(8_000) });
   if (!response.ok) throw new Error('AI_MODEL_CATALOG_UNAVAILABLE');
@@ -196,7 +196,23 @@ export async function getAiModelCatalog(provider = '', apiKey = ''): Promise<AiM
     }];
   });
   modelCache.expiresAt = Date.now() + 10 * 60_000;
-  return provider ? modelCache.models.filter((model) => model.provider === provider) : modelCache.models;
+  return callableWithOwnKey(provider, apiKey, provider ? modelCache.models.filter((model) => model.provider === provider) : modelCache.models);
+}
+
+// The shared catalogue also lists variants only the gateway serves ("Fast", "Batch"), and picking one with the
+// workspace's own key made every reply fail. With that key, only the models it can call in chat are offered: the ones
+// OpenAI lists for it, without the Codex and Pro models, which answer only on OpenAI's Responses API. If OpenAI does
+// not answer, the whole list is shown as before.
+// ponytail: OpenAI only. Anthropic, Google, xAI, Groq, Mistral and DeepSeek still show the shared catalogue
+// unfiltered; add each here once its ids are checked against a real key.
+async function callableWithOwnKey(provider: string, apiKey: string, listed: AiModelSummary[]) {
+  if (provider !== 'openai' || !apiKey) return listed;
+  const response = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' }, signal: AbortSignal.timeout(8_000) }).catch(() => null);
+  if (!response?.ok) return listed;
+  const payload = await response.json().catch(() => ({})) as { data?: Array<{ id?: string }> };
+  const available = new Set((payload.data || []).map((model) => clean(model.id, 220)));
+  const callable = listed.filter((model) => available.has(directModelId('openai', model.id)) && !/codex|-pro$/.test(model.id));
+  return callable.length ? callable : listed;
 }
 
 function autoModelScore(model: AiModelSummary) {
@@ -379,7 +395,7 @@ async function compatibleGeneration(credential: AiCredential, modelId: string, s
   }
   if (!response.ok) {
     console.warn('AI provider rejected the request', { provider: credential.provider, model: directModel, status: response.status });
-    throw new Error(response.status === 401 || response.status === 403 ? 'AI_CREDENTIAL_REJECTED' : response.status === 402 ? 'AI_PROVIDER_NO_CREDIT' : response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_PROVIDER_UNAVAILABLE');
+    throw new Error(response.status === 401 || response.status === 403 ? 'AI_CREDENTIAL_REJECTED' : response.status === 402 ? 'AI_PROVIDER_NO_CREDIT' : response.status === 429 ? 'AI_RATE_LIMITED' : response.status === 404 ? 'AI_MODEL_NOT_FOUND' : 'AI_PROVIDER_UNAVAILABLE');
   }
   const text = clean(payload.choices?.[0]?.message?.content, 4_000);
   const inputTokens = Number(payload.usage?.prompt_tokens || estimatedTokens(system + proof + message));
@@ -403,7 +419,7 @@ function parseStructuredReply(text: string): Omit<RoutedAgentReply, 'route'> | n
   }
 }
 
-const noSecondTry = new Set(['AI_CREDENTIAL_REJECTED', 'AI_PROVIDER_NO_CREDIT', 'AI_RATE_LIMITED', 'AI_GATEWAY_NOT_READY', 'AI_BUDGET_EXCEEDED']);
+const noSecondTry = new Set(['AI_CREDENTIAL_REJECTED', 'AI_PROVIDER_NO_CREDIT', 'AI_RATE_LIMITED', 'AI_MODEL_NOT_FOUND', 'AI_GATEWAY_NOT_READY', 'AI_BUDGET_EXCEEDED']);
 
 // Tries each route in turn and returns the first reply that is the required JSON. Now and then a model returns
 // something else, or a provider drops one request, and the customer would be handed to the team for nothing. So the
