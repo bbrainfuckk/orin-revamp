@@ -5706,7 +5706,7 @@ function qorxPromptBlock(resolution) {
 }
 
 // server/ai-router.ts
-var aiProviderIds = ["openai", "anthropic", "google", "xai", "openrouter", "agentrouter", "qwen", "groq", "cerebras", "mistral", "deepseek", "mimo"];
+var aiProviderIds = ["openai", "anthropic", "google", "xai", "openrouter", "agentrouter", "qwen", "groq", "cerebras", "mistral", "deepseek", "mimo", "custom"];
 var providerSet = new Set(aiProviderIds);
 var openAiCompatibleEndpoints = {
   openai: "https://api.openai.com/v1/chat/completions",
@@ -5732,6 +5732,16 @@ function directModelId(provider, model) {
   const normalized = clean7(model, 220);
   if (provider === "openrouter") return normalized;
   return normalized.startsWith(`${provider}/`) ? normalized.slice(provider.length + 1) : normalized;
+}
+async function customEndpoint(value) {
+  try {
+    const { url, hostname } = validatePublicWebhookUrl(clean7(value, 500).replace(/\/+$/, "").replace(/\/chat\/completions$/, ""));
+    if (new URL(url).search) throw new Error("query");
+    await assertPublicWebhookHost(hostname);
+    return url.replace(/\/+$/, "");
+  } catch {
+    throw new Error("AI_ENDPOINT_INVALID");
+  }
 }
 function stableSystem(system) {
   return `${system}
@@ -5801,6 +5811,8 @@ async function compatibleGeneration(credential, modelId, system, history, messag
   const proof = qorxPromptBlock(qorx);
   const directModel = directModelId(credential.provider, modelId);
   const openai = credential.provider === "openai";
+  const custom = credential.provider === "custom";
+  const endpoint = credential.provider === "custom" ? `${await customEndpoint(credential.baseUrl)}/chat/completions` : openAiCompatibleEndpoints[credential.provider];
   const body = {
     model: directModel,
     messages: structuredMessages(system, history, message, qorx),
@@ -5814,13 +5826,17 @@ async function compatibleGeneration(credential, modelId, system, history, messag
   const refused = refusedOpenAiSettings.get(directModel) || /* @__PURE__ */ new Set();
   if (openai) refused.forEach((setting) => delete body[setting]);
   const send = async () => {
-    const reply = await fetch(openAiCompatibleEndpoints[credential.provider], { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(18e3) });
+    const reply = await fetch(endpoint, { method: "POST", headers, body: JSON.stringify(body), redirect: custom ? "error" : "follow", signal: AbortSignal.timeout(18e3) });
     return [reply, await reply.json().catch(() => ({}))];
   };
   let [response, payload] = await send();
   for (let retry = 0; openai && retry < 2 && response.status === 400 && ["temperature", "reasoning_effort", "prompt_cache_key"].includes(payload.error?.param || ""); retry += 1) {
     delete body[payload.error.param];
     refusedOpenAiSettings.set(directModel, refused.add(payload.error.param));
+    [response, payload] = await send();
+  }
+  if (custom && response.status === 400) {
+    delete body.response_format;
     [response, payload] = await send();
   }
   if (!response.ok) {
@@ -5837,7 +5853,7 @@ async function compatibleGeneration(credential, modelId, system, history, messag
 async function probeAiCredential(credential, modelId) {
   await compatibleGeneration(credential, modelId, 'Reply with the JSON {"ok":true} and nothing else.', [], "ping", 0, 16, null);
 }
-async function validateAiProviderCredential(provider, apiKey) {
+async function validateAiProviderCredential(provider, apiKey, baseUrl = "") {
   const headers = { Authorization: `Bearer ${apiKey}`, Accept: "application/json" };
   let url = "";
   if (provider === "anthropic") {
@@ -5850,6 +5866,8 @@ async function validateAiProviderCredential(provider, apiKey) {
     delete headers.Authorization;
   } else if (provider === "openrouter") {
     url = "https://openrouter.ai/api/v1/auth/key";
+  } else if (provider === "custom") {
+    url = `${await customEndpoint(baseUrl)}/models`;
   } else if (provider === "mimo") {
     const response2 = await fetch(openAiCompatibleEndpoints.mimo, {
       method: "POST",
@@ -5863,7 +5881,7 @@ async function validateAiProviderCredential(provider, apiKey) {
     const base = openAiCompatibleEndpoints[provider].replace(/\/chat\/completions$/, "").replace(/\/v1\/chat\/completions$/, "/v1");
     url = `${base}/models`;
   }
-  const response = await fetch(url, { headers, signal: AbortSignal.timeout(1e4) });
+  const response = await fetch(url, { headers, redirect: provider === "custom" ? "error" : "follow", signal: AbortSignal.timeout(1e4) });
   if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? "AI_CREDENTIAL_REJECTED" : "AI_PROVIDER_UNAVAILABLE");
   return true;
 }
@@ -5970,7 +5988,7 @@ async function checkOne(projectId, accessToken, workspaceId, connection, agents)
     const uses = agents.find((agent) => setting(agent, "aiMode") === "byok" && setting(agent, "aiProvider") === provider && setting(agent, "aiModel"));
     const model = uses ? setting(uses, "aiModel") : "";
     if (model) await probeAiCredential(credential, model);
-    else await validateAiProviderCredential(provider, credential.apiKey);
+    else await validateAiProviderCredential(provider, credential.apiKey, credential.baseUrl);
     return true;
   }
   return false;

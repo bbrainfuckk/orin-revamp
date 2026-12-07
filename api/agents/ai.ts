@@ -1,6 +1,7 @@
 import {
   aiConnectionSummary,
   aiProviderIds,
+  customEndpoint,
   getAiModelCatalog,
   readAiCredential,
   removeAiCredential,
@@ -75,10 +76,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       workspaceId = authorized.workspaceId;
       if (action === 'models') {
         if (provider && provider !== 'managed' && !providerSet.has(provider)) throw new Error('INVALID_PROVIDER');
-        const credential = provider === 'agentrouter' || provider === 'qwen' || provider === 'openai'
-          ? await readAiCredential(projectId, accessToken, workspaceId, provider as AiProviderId)
-          : null;
-        const models = await getAiModelCatalog(provider === 'managed' ? '' : provider, credential?.apiKey || '');
+        // With the workspace's own key connected, the list is what that key can call.
+        const credential = providerSet.has(provider) ? await readAiCredential(projectId, accessToken, workspaceId, provider as AiProviderId) : null;
+        const models = await getAiModelCatalog(provider === 'managed' ? '' : provider, credential?.apiKey || '', credential?.baseUrl || '');
         return res.status(200).json({ ok: true, models: models.slice(0, 500) });
       }
       const connections = await Promise.all(aiProviderIds.map(async (item) => aiConnectionSummary(
@@ -154,9 +154,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (action !== 'connect') throw new Error('INVALID_REQUEST');
     const apiKey = clean(body.apiKey, 8_000);
     if (apiKey.length < 8) throw new Error('INVALID_CREDENTIAL');
-    await validateAiProviderCredential(provider, apiKey);
-    const keyHint = await storeAiCredential({ projectId, accessToken, workspaceId, ownerId: account.localId, provider, apiKey });
-    return res.status(200).json({ ok: true, provider, connected: true, keyHint });
+    const baseUrl = provider === 'custom' ? await customEndpoint(body.baseUrl) : '';
+    await validateAiProviderCredential(provider, apiKey, baseUrl);
+    const keyHint = await storeAiCredential({ projectId, accessToken, workspaceId, ownerId: account.localId, provider, apiKey, baseUrl });
+    return res.status(200).json({ ok: true, provider, connected: true, keyHint, endpoint: baseUrl ? new URL(baseUrl).host : '' });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : '';
     if (message === 'UNAUTHENTICATED') return res.status(401).json({ ok: false, error: 'Sign in again to manage AI models.' });
@@ -167,6 +168,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (message === 'KNOWLEDGE_PAGE_TOO_LARGE') return res.status(413).json({ ok: false, error: 'That page is larger than the 2 MB import boundary.' });
     if (message === 'KNOWLEDGE_PAGE_UNSUPPORTED') return res.status(415).json({ ok: false, error: 'That link does not return readable HTML, text, JSON, CSV, or XML.' });
     if (message === 'KNOWLEDGE_PAGE_UNREADABLE') return res.status(422).json({ ok: false, error: 'ORIN could not extract readable knowledge from that page.' });
+    if (message === 'AI_ENDPOINT_INVALID') return res.status(400).json({ ok: false, error: 'Enter a public https address, for example https://api.example.com/v1.' });
     if (message === 'AI_CREDENTIAL_REJECTED') return res.status(409).json({ ok: false, error: 'The provider rejected that API key.' });
     if (message === 'AI_CREDENTIAL_REQUIRED') return res.status(409).json({ ok: false, error: 'Connect this provider key before loading its models.' });
     if (message === 'AI_MODEL_CATALOG_UNAVAILABLE' || message === 'AI_PROVIDER_UNAVAILABLE') return res.status(424).json({ ok: false, error: 'The AI provider could not be reached. Try again in a moment.' });

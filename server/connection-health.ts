@@ -114,12 +114,12 @@ async function checkOne(projectId: string, accessToken: string, workspaceId: str
   }
   if (id.startsWith('ai_') && aiProviderIds.includes(id.slice(3) as AiProviderId)) {
     const provider = id.slice(3) as AiProviderId;
-    const credential = await secret<{ provider: AiProviderId; apiKey: string }>(projectId, accessToken, workspaceId, id);
+    const credential = await secret<{ provider: AiProviderId; apiKey: string; baseUrl?: string }>(projectId, accessToken, workspaceId, id);
     // An AI that runs on this key is asked one tiny question, which also catches an account with no credit left.
     const setting = (agent: FirestoreDocument, key: string) => agent.fields?.config?.mapValue?.fields?.[key]?.stringValue || '';
     const uses = agents.find((agent) => setting(agent, 'aiMode') === 'byok' && setting(agent, 'aiProvider') === provider && setting(agent, 'aiModel'));
     const model = uses ? setting(uses, 'aiModel') : '';
-    if (model) await probeAiCredential(credential, model); else await validateAiProviderCredential(provider, credential.apiKey);
+    if (model) await probeAiCredential(credential, model); else await validateAiProviderCredential(provider, credential.apiKey, credential.baseUrl);
     return true;
   }
   return false;

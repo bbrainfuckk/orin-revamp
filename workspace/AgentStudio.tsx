@@ -40,7 +40,7 @@ type StudioDraft = {
 };
 
 type AiModel = { id: string; name: string; provider: string; contextWindow: number; inputPrice: number; outputPrice: number };
-type AiConnection = { provider: string; connected: boolean; health: string; keyHint: string };
+type AiConnection = { provider: string; connected: boolean; health: string; keyHint: string; endpoint?: string };
 type AiStatusResponse = {
   managedReady?: boolean;
   connections?: AiConnection[];
@@ -118,6 +118,7 @@ const aiProviderOptions = [
   { id: 'mistral', label: 'Mistral' },
   { id: 'deepseek', label: 'DeepSeek' },
   { id: 'mimo', label: 'Xiaomi · MiMo' },
+  { id: 'custom', label: 'Custom endpoint · OpenAI-compatible' },
 ];
 
 const initialDraft = (): StudioDraft => ({
@@ -323,7 +324,9 @@ export function AgentStudio() {
   const [aiUsage, setAiUsage] = useState<AiStatusResponse['usage']>(null);
   const [modelCatalog, setModelCatalog] = useState<AiModel[]>([]);
   const [modelLoading, setModelLoading] = useState(false);
+  const [backupCatalog, setBackupCatalog] = useState<AiModel[]>([]);
   const [providerKey, setProviderKey] = useState('');
+  const [providerEndpoint, setProviderEndpoint] = useState('');
   const [providerAction, setProviderAction] = useState<'idle' | 'saving' | 'removing'>('idle');
   const [providerMessage, setProviderMessage] = useState('');
   const [providerError, setProviderError] = useState('');
@@ -413,7 +416,7 @@ export function AgentStudio() {
 
   useEffect(() => {
     if (!user || !workspace || !draft.aiProvider) return undefined;
-    if ((draft.aiProvider === 'agentrouter' || draft.aiProvider === 'qwen') && !aiConnections.some((connection) => connection.provider === draft.aiProvider && connection.connected)) {
+    if (['agentrouter', 'qwen', 'custom'].includes(draft.aiProvider) && !aiConnections.some((connection) => connection.provider === draft.aiProvider && connection.connected)) {
       setModelCatalog([]);
       setModelLoading(false);
       return undefined;
@@ -433,6 +436,23 @@ export function AgentStudio() {
       .finally(() => { if (active) setModelLoading(false); });
     return () => { active = false; };
   }, [aiConnections, draft.aiProvider, user, workspace]);
+
+  // A backup model may sit on another connected key, so the models of the other connected providers are offered too.
+  // OpenRouter is left out both ways: its model ids start with other providers' names and would go to the wrong key.
+  const backupProviders = draft.aiMode !== 'byok' || draft.aiProvider === 'openrouter' ? '' : aiConnections
+    .filter((connection) => connection.connected && connection.provider !== draft.aiProvider && connection.provider !== 'openrouter')
+    .map((connection) => connection.provider).sort().join(',');
+  useEffect(() => {
+    if (!user || !workspace || !backupProviders) { setBackupCatalog([]); return undefined; }
+    let active = true;
+    user.getIdToken()
+      .then((token) => Promise.all(backupProviders.split(',').map((provider) => fetch(`/api/agents/ai?action=models&workspaceId=${encodeURIComponent(workspace.id)}&provider=${encodeURIComponent(provider)}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      }).then((response) => response.ok ? response.json() as Promise<{ models?: AiModel[] }> : {}).then((result: { models?: AiModel[] }) => result.models || []).catch(() => [] as AiModel[]))))
+      .then((lists) => { if (active) setBackupCatalog(lists.flat()); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [backupProviders, user, workspace]);
 
   useEffect(() => {
     if (!cloudReady || loadError) return undefined;
@@ -659,13 +679,13 @@ export function AgentStudio() {
       const response = await fetch('/api/agents/ai', {
         method: 'POST',
         headers: { Authorization: `Bearer ${await user.getIdToken()}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'connect', workspaceId: workspace.id, provider: draft.aiProvider, apiKey: providerKey.trim() }),
+        body: JSON.stringify({ action: 'connect', workspaceId: workspace.id, provider: draft.aiProvider, apiKey: providerKey.trim(), ...(draft.aiProvider === 'custom' ? { baseUrl: providerEndpoint.trim() } : {}) }),
       });
-      const result = await response.json().catch(() => ({})) as { keyHint?: string; error?: string };
+      const result = await response.json().catch(() => ({})) as { keyHint?: string; endpoint?: string; error?: string };
       if (!response.ok || !result.keyHint) throw new Error(result.error || 'The provider key could not be connected.');
       setAiConnections((current) => [
         ...current.filter((connection) => connection.provider !== draft.aiProvider),
-        { provider: draft.aiProvider, connected: true, health: 'healthy', keyHint: result.keyHint! },
+        { provider: draft.aiProvider, connected: true, health: 'healthy', keyHint: result.keyHint!, endpoint: result.endpoint },
       ]);
       setProviderKey('');
       setProviderMessage(`${aiProviderOptions.find((item) => item.id === draft.aiProvider)?.label || draft.aiProvider} is connected. The key is encrypted and cannot be displayed again.`);
@@ -748,14 +768,14 @@ export function AgentStudio() {
         <div className="studio-ai-grid">
           <label><span>{draft.aiMode === 'orin_auto' ? 'Preferred provider' : 'Provider'}</span><select value={draft.aiProvider} onChange={(event) => { update('aiProvider', event.currentTarget.value); update('aiModel', ''); update('aiFallbackModels', []); setProviderMessage(''); setProviderError(''); }}>{aiProviderOptions.map((provider) => <option key={provider.id} value={provider.id}>{provider.label}</option>)}</select><small>{draft.aiMode === 'orin_auto' ? 'A preference, not a lock. ORIN can fail over when necessary.' : 'Models are loaded from the live provider catalog.'}</small></label>
           {draft.aiMode !== 'orin_auto' && <label><span>Primary model</span><select value={draft.aiModel} disabled={modelLoading} onChange={(event) => update('aiModel', event.currentTarget.value)}><option value="">{modelLoading ? 'Loading current models…' : 'Choose a model'}</option>{modelCatalog.map((model) => <option key={model.id} value={model.id}>{model.name} · {model.id}</option>)}</select><small>Model IDs are discovered live; ORIN does not rely on a stale list.</small></label>}
-          {draft.aiMode !== 'orin_auto' && <label><span>Fallback model <small>Optional</small></span><select value={draft.aiFallbackModels[0] || ''} disabled={modelLoading} onChange={(event) => update('aiFallbackModels', event.currentTarget.value ? [event.currentTarget.value] : [])}><option value="">No model fallback</option>{modelCatalog.filter((model) => model.id !== draft.aiModel).map((model) => <option key={model.id} value={model.id}>{model.name} · {model.id}</option>)}</select><small>Used only when the primary model is unavailable or rate-limited.</small></label>}
+          {draft.aiMode !== 'orin_auto' && <label><span>Fallback model <small>Optional</small></span><select value={draft.aiFallbackModels[0] || ''} disabled={modelLoading} onChange={(event) => update('aiFallbackModels', event.currentTarget.value ? [event.currentTarget.value] : [])}><option value="">No model fallback</option>{modelCatalog.filter((model) => model.id !== draft.aiModel).map((model) => <option key={model.id} value={model.id}>{model.name} · {model.id}</option>)}{aiProviderOptions.filter((provider) => backupCatalog.some((model) => model.provider === provider.id)).map((provider) => <optgroup key={provider.id} label={`${provider.label} · your connected key`}>{backupCatalog.filter((model) => model.provider === provider.id).map((model) => <option key={model.id} value={model.id}>{model.name} · {model.id}</option>)}</optgroup>)}</select><small>Used only when the primary model is unavailable or rate-limited.{backupCatalog.length ? ' Models on your other connected keys are listed too.' : ''}</small></label>}
           <label><span>Daily token guardrail</span><input type="number" min="0" max="10000000" step="10000" value={draft.aiDailyTokenLimit} onChange={(event) => update('aiDailyTokenLimit', Number(event.currentTarget.value))} /><small>Set 0 for no agent-level limit. Provider billing limits still apply.</small></label>
           <label><span>Maximum reply tokens</span><input type="number" min="80" max="1200" step="20" value={draft.aiMaxOutputTokens} onChange={(event) => update('aiMaxOutputTokens', Number(event.currentTarget.value))} /><small>Customer replies remain capped by ORIN’s response rules.</small></label>
           <label><span>Creativity · {draft.aiTemperature.toFixed(1)}</span><input type="range" min="0" max="1" step="0.1" value={draft.aiTemperature} onChange={(event) => update('aiTemperature', Number(event.currentTarget.value))} /><small>Lower is more consistent; higher is more expressive.</small></label>
         </div>
         {draft.aiMode === 'byok' && <section className={`studio-provider-vault${activeAiConnection?.connected ? ' is-connected' : ''}`}>
-          <header><KeyRound aria-hidden="true" /><div><strong>{aiProviderOptions.find((item) => item.id === draft.aiProvider)?.label} API key</strong><span>{activeAiConnection?.connected ? `Connected · ${activeAiConnection.keyHint}` : 'Encrypted at rest and never returned to the browser.'}</span></div>{activeAiConnection?.connected && <ShieldCheck aria-label="Connected" />}</header>
-          {activeAiConnection?.connected ? <button type="button" className="is-remove" disabled={providerAction !== 'idle' || !canEditAi} onClick={() => void disconnectAiProvider()}><Unplug aria-hidden="true" /> {providerAction === 'removing' ? 'Removing…' : 'Remove key'}</button> : <div><input type="password" autoComplete="off" aria-label={`${draft.aiProvider} API key`} value={providerKey} onChange={(event) => setProviderKey(event.currentTarget.value)} placeholder="Paste provider API key" /><button type="button" disabled={!providerKey.trim() || providerAction !== 'idle' || !canEditAi} onClick={() => void connectAiProvider()}>{providerAction === 'saving' ? 'Verifying…' : 'Verify and connect'}</button></div>}
+          <header><KeyRound aria-hidden="true" /><div><strong>{aiProviderOptions.find((item) => item.id === draft.aiProvider)?.label} API key</strong><span>{activeAiConnection?.connected ? `Connected · ${activeAiConnection.endpoint ? `${activeAiConnection.endpoint} · ` : ''}${activeAiConnection.keyHint}` : 'Encrypted at rest and never returned to the browser.'}</span></div>{activeAiConnection?.connected && <ShieldCheck aria-label="Connected" />}</header>
+          {activeAiConnection?.connected ? <button type="button" className="is-remove" disabled={providerAction !== 'idle' || !canEditAi} onClick={() => void disconnectAiProvider()}><Unplug aria-hidden="true" /> {providerAction === 'removing' ? 'Removing…' : 'Remove key'}</button> : <div className={draft.aiProvider === 'custom' ? 'has-endpoint' : ''}>{draft.aiProvider === 'custom' && <input type="url" autoComplete="off" aria-label="Endpoint address" value={providerEndpoint} onChange={(event) => setProviderEndpoint(event.currentTarget.value)} placeholder="https://api.example.com/v1" />}<input type="password" autoComplete="off" aria-label={`${draft.aiProvider} API key`} value={providerKey} onChange={(event) => setProviderKey(event.currentTarget.value)} placeholder="Paste provider API key" /><button type="button" disabled={!providerKey.trim() || (draft.aiProvider === 'custom' && !providerEndpoint.trim()) || providerAction !== 'idle' || !canEditAi} onClick={() => void connectAiProvider()}>{providerAction === 'saving' ? 'Verifying…' : 'Verify and connect'}</button></div>}
           <label className="studio-check"><input type="checkbox" checked={draft.aiAllowManagedFallback} onChange={(event) => update('aiAllowManagedFallback', event.currentTarget.checked)} /><span>Use ORIN managed fallback if this provider is unavailable.</span></label>
           {(providerMessage || providerError) && <p className={providerError ? 'is-error' : ''} role={providerError ? 'alert' : 'status'}>{providerError || providerMessage}</p>}
         </section>}

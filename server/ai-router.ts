@@ -14,8 +14,9 @@ import {
   type FirestoreDocument,
 } from './server-data.js';
 import { prismAnchorKey, qorxPromptBlock, resolveQorxContext, type QorxResolution } from './qorx-client.js';
+import { assertPublicWebhookHost, validatePublicWebhookUrl } from './webhook-connector.js';
 
-export const aiProviderIds = ['openai', 'anthropic', 'google', 'xai', 'openrouter', 'agentrouter', 'qwen', 'groq', 'cerebras', 'mistral', 'deepseek', 'mimo'] as const;
+export const aiProviderIds = ['openai', 'anthropic', 'google', 'xai', 'openrouter', 'agentrouter', 'qwen', 'groq', 'cerebras', 'mistral', 'deepseek', 'mimo', 'custom'] as const;
 export type AiProviderId = typeof aiProviderIds[number];
 
 export type AiModelSummary = {
@@ -42,7 +43,7 @@ export type RoutedAgentReply = {
   };
 };
 
-type AiCredential = { provider: AiProviderId; apiKey: string; createdAt?: string };
+type AiCredential = { provider: AiProviderId; apiKey: string; baseUrl?: string; createdAt?: string };
 type ChatMessage = { role: 'assistant' | 'user'; content: string };
 export type RoutedGeneration = {
   text: string;
@@ -65,7 +66,7 @@ type GatewayModel = {
 
 const providerSet = new Set<string>(aiProviderIds);
 const modelCache: { expiresAt: number; models: AiModelSummary[] } = { expiresAt: 0, models: [] };
-const openAiCompatibleEndpoints: Record<Exclude<AiProviderId, 'anthropic'>, string> = {
+const openAiCompatibleEndpoints: Record<Exclude<AiProviderId, 'anthropic' | 'custom'>, string> = {
   openai: 'https://api.openai.com/v1/chat/completions',
   google: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
   xai: 'https://api.x.ai/v1/chat/completions',
@@ -126,7 +127,21 @@ function gatewayAuthorization() {
   return clean(context?.get?.()?.headers?.['x-vercel-oidc-token'], 8_000);
 }
 
-export async function getAiModelCatalog(provider = '', apiKey = ''): Promise<AiModelSummary[]> {
+// A custom endpoint is an address somebody typed in, so ORIN's server only calls it while it is a public https host:
+// checked when it is connected and again before every call, and a redirect is refused. Returns the address without a
+// trailing slash, so "/models" and "/chat/completions" can be added to it.
+export async function customEndpoint(value: unknown) {
+  try {
+    const { url, hostname } = validatePublicWebhookUrl(clean(value, 500).replace(/\/+$/, '').replace(/\/chat\/completions$/, ''));
+    if (new URL(url).search) throw new Error('query');
+    await assertPublicWebhookHost(hostname);
+    return url.replace(/\/+$/, '');
+  } catch {
+    throw new Error('AI_ENDPOINT_INVALID');
+  }
+}
+
+export async function getAiModelCatalog(provider = '', apiKey = '', baseUrl = ''): Promise<AiModelSummary[]> {
   if (provider === 'cerebras') return [
     { id: 'cerebras/gpt-oss-120b', name: 'GPT OSS 120B', provider: 'cerebras', contextWindow: 131_072, inputPrice: 0.00000035, outputPrice: 0.00000075 },
   ];
@@ -152,18 +167,20 @@ export async function getAiModelCatalog(provider = '', apiKey = ''): Promise<AiM
       }];
     });
   }
-  if (provider === 'agentrouter') {
+  if (provider === 'agentrouter' || provider === 'custom') {
     if (!apiKey) throw new Error('AI_CREDENTIAL_REQUIRED');
-    const response = await fetch('https://co.agentrouter.org/v1/models', {
+    const base = provider === 'custom' ? await customEndpoint(baseUrl) : 'https://co.agentrouter.org/v1';
+    const response = await fetch(`${base}/models`, {
       headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
+      redirect: provider === 'custom' ? 'error' : 'follow',
       signal: AbortSignal.timeout(8_000),
-    });
-    if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? 'AI_CREDENTIAL_REJECTED' : 'AI_MODEL_CATALOG_UNAVAILABLE');
+    }).catch(() => null);
+    if (!response?.ok) throw new Error(response?.status === 401 || response?.status === 403 ? 'AI_CREDENTIAL_REJECTED' : 'AI_MODEL_CATALOG_UNAVAILABLE');
     const payload = await response.json().catch(() => ({})) as { data?: Array<{ id?: string; name?: string; context_length?: number }> };
     return (payload.data || []).flatMap((model) => {
       const directId = clean(model.id, 220);
       if (!directId) return [];
-      return [{ id: `agentrouter/${directId}`, name: clean(model.name, 160) || directId, provider: 'agentrouter', contextWindow: Number(model.context_length || 0), inputPrice: 0, outputPrice: 0 }];
+      return [{ id: `${provider}/${directId}`, name: clean(model.name, 160) || directId, provider, contextWindow: Number(model.context_length || 0), inputPrice: 0, outputPrice: 0 }];
     });
   }
   if (provider === 'qwen') {
@@ -178,7 +195,7 @@ export async function getAiModelCatalog(provider = '', apiKey = ''): Promise<AiM
     return qwenModels.filter((model) => available.has(model.id)).map((model) => ({ ...model, id: `qwen/${model.id}`, provider: 'qwen' }));
   }
   if (modelCache.expiresAt > Date.now() && modelCache.models.length) {
-    return callableWithOwnKey(provider, apiKey, provider ? modelCache.models.filter((model) => model.provider === provider) : modelCache.models);
+    return ownKeyModels(provider, apiKey, provider ? modelCache.models.filter((model) => model.provider === provider) : modelCache.models);
   }
   const response = await fetch('https://ai-gateway.vercel.sh/v1/models', { signal: AbortSignal.timeout(8_000) });
   if (!response.ok) throw new Error('AI_MODEL_CATALOG_UNAVAILABLE');
@@ -196,23 +213,49 @@ export async function getAiModelCatalog(provider = '', apiKey = ''): Promise<AiM
     }];
   });
   modelCache.expiresAt = Date.now() + 10 * 60_000;
-  return callableWithOwnKey(provider, apiKey, provider ? modelCache.models.filter((model) => model.provider === provider) : modelCache.models);
+  return ownKeyModels(provider, apiKey, provider ? modelCache.models.filter((model) => model.provider === provider) : modelCache.models);
 }
 
-// The shared catalogue also lists variants only the gateway serves ("Fast", "Batch"), and picking one with the
-// workspace's own key made every reply fail. With that key, only the models it can call in chat are offered: the ones
-// OpenAI lists for it, without the Codex and Pro models, which answer only on OpenAI's Responses API. If OpenAI does
-// not answer, the whole list is shown as before.
-// ponytail: OpenAI only. Anthropic, Google, xAI, Groq, Mistral and DeepSeek still show the shared catalogue
-// unfiltered; add each here once its ids are checked against a real key.
-async function callableWithOwnKey(provider: string, apiKey: string, listed: AiModelSummary[]) {
-  if (provider !== 'openai' || !apiKey) return listed;
-  const response = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' }, signal: AbortSignal.timeout(8_000) }).catch(() => null);
+// What a workspace's own key can really call, asked from the provider itself. The shared catalogue is the gateway's:
+// it lists variants only the gateway serves ("Fast", "Batch") and names many models differently, and picking one of
+// those with the workspace's own key made every reply fail.
+// - OpenAI and Google keep the catalogue's names and prices for the models the key lists. OpenAI's Codex and Pro models
+//   are left out: they answer only on the Responses API.
+// - Anthropic, xAI, Groq, Mistral and DeepSeek show the provider's own list, because their ids are not the gateway's.
+// If the provider does not answer, the catalogue list is shown as before.
+// ponytail: only the OpenAI list has been checked against a real key. The other six follow each provider's published
+// list format and are covered by the self-test with stubbed replies; check each against a real key when one is connected.
+const ownModelLists: Partial<Record<AiProviderId, string>> = {
+  openai: 'https://api.openai.com/v1/models',
+  google: 'https://generativelanguage.googleapis.com/v1beta/openai/models',
+  anthropic: 'https://api.anthropic.com/v1/models?limit=1000',
+  xai: 'https://api.x.ai/v1/models',
+  groq: 'https://api.groq.com/openai/v1/models',
+  mistral: 'https://api.mistral.ai/v1/models',
+  deepseek: 'https://api.deepseek.com/models',
+};
+const notChatModel = /embed|whisper|tts|audio|speech|voice|image|imagine|video|moderation|guard|ocr|rerank|transcri|realtime/;
+
+async function ownKeyModels(provider: string, apiKey: string, listed: AiModelSummary[]) {
+  const url = ownModelLists[provider as AiProviderId];
+  if (!url || !apiKey) return listed;
+  const headers: Record<string, string> = provider === 'anthropic' ? { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' } : { Authorization: `Bearer ${apiKey}` };
+  const response = await fetch(url, { headers: { ...headers, Accept: 'application/json' }, signal: AbortSignal.timeout(8_000) }).catch(() => null);
   if (!response?.ok) return listed;
-  const payload = await response.json().catch(() => ({})) as { data?: Array<{ id?: string }> };
-  const available = new Set((payload.data || []).map((model) => clean(model.id, 220)));
-  const callable = listed.filter((model) => available.has(directModelId('openai', model.id)) && !/codex|-pro$/.test(model.id));
-  return callable.length ? callable : listed;
+  const payload = await response.json().catch(() => ({})) as { data?: Array<{ id?: string; name?: string; display_name?: string; context_window?: number; max_context_length?: number; capabilities?: { completion_chat?: boolean } }> };
+  const own = new Map<string, { name: string; contextWindow: number }>();
+  (payload.data || []).forEach((model) => {
+    const id = clean(model.id, 220).replace(/^models\//, '');
+    if (id && model.capabilities?.completion_chat !== false) own.set(id, { name: clean(model.display_name || model.name, 160) || id, contextWindow: Number(model.context_window || model.max_context_length || 0) });
+  });
+  let models: AiModelSummary[];
+  if (provider === 'openai' || provider === 'google') {
+    models = listed.filter((model) => own.has(directModelId(provider, model.id)) && !(provider === 'openai' && /codex|-pro$/.test(model.id)));
+  } else {
+    const priced = new Map(listed.map((model) => [model.id, model]));
+    models = [...own].filter(([id]) => !notChatModel.test(id)).map(([id, model]) => priced.get(`${provider}/${id}`) || { ...model, id: `${provider}/${id}`, provider, inputPrice: 0, outputPrice: 0 });
+  }
+  return models.length ? models : listed;
 }
 
 function autoModelScore(model: AiModelSummary) {
@@ -364,6 +407,8 @@ async function compatibleGeneration(credential: AiCredential, modelId: string, s
   const proof = qorxPromptBlock(qorx);
   const directModel = directModelId(credential.provider, modelId);
   const openai = credential.provider === 'openai';
+  const custom = credential.provider === 'custom';
+  const endpoint = credential.provider === 'custom' ? `${await customEndpoint(credential.baseUrl)}/chat/completions` : openAiCompatibleEndpoints[credential.provider];
   // OpenAI's newer models think before they answer unless told not to, and the thinking is counted against the
   // reply limit, so a chat reply would come back empty. They are told not to think.
   // ponytail: a model that cannot switch thinking off (GPT-5, the o series) has the setting dropped below and may
@@ -382,7 +427,7 @@ async function compatibleGeneration(credential: AiCredential, modelId: string, s
   if (openai) refused.forEach((setting) => delete body[setting]);
   type Completion = { choices?: Array<{ message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number }; error?: { param?: string } };
   const send = async () => {
-    const reply = await fetch(openAiCompatibleEndpoints[credential.provider], { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(18_000) });
+    const reply = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(body), redirect: custom ? 'error' : 'follow', signal: AbortSignal.timeout(18_000) });
     return [reply, await reply.json().catch(() => ({})) as Completion] as const;
   };
   let [response, payload] = await send();
@@ -391,6 +436,11 @@ async function compatibleGeneration(credential: AiCredential, modelId: string, s
   for (let retry = 0; openai && retry < 2 && response.status === 400 && ['temperature', 'reasoning_effort', 'prompt_cache_key'].includes(payload.error?.param || ''); retry += 1) {
     delete body[payload.error!.param!];
     refusedOpenAiSettings.set(directModel, refused.add(payload.error!.param!));
+    [response, payload] = await send();
+  }
+  // Not every OpenAI-compatible server knows the JSON reply setting; one that refuses the request is asked once more without it.
+  if (custom && response.status === 400) {
+    delete body.response_format;
     [response, payload] = await send();
   }
   if (!response.ok) {
@@ -557,10 +607,17 @@ export async function generateRoutedAgentReply(input: {
   if (mode === 'byok') {
     if (credential && preferredModel) {
       attempts.push(() => compatibleGeneration(credential, preferredModel, input.system, input.history, input.message, temperature, maxTokens, qorx));
-      fallbackModels.forEach((model) => attempts.push(() => compatibleGeneration(credential, model, input.system, input.history, input.message, temperature, maxTokens, qorx)));
     } else {
       console.warn('AI BYOK route unavailable', { provider, credentialConnected: Boolean(credential), modelConfigured: Boolean(preferredModel) });
     }
+    // A backup model may sit on another connected provider (its id starts with that provider's name). That key is read
+    // only when the backup is needed. OpenRouter's ids start with other providers' names, so its backups stay on its key.
+    fallbackModels.forEach((model) => attempts.push(async () => {
+      const other = provider === 'openrouter' ? '' : providerFromModel(model);
+      const key = other && other !== provider ? await readAiCredential(input.projectId, input.accessToken, input.workspaceId, other as AiProviderId) : credential;
+      if (!key) throw new Error('AI_CREDENTIAL_REQUIRED');
+      return compatibleGeneration(key, model, input.system, input.history, input.message, temperature, maxTokens, qorx);
+    }));
     if (gatewayReady && configBoolean(input.config, 'aiAllowManagedFallback', true)) {
       // The fallback model is only looked up when the workspace's own key did not answer.
       attempts.push(async () => {
@@ -597,7 +654,7 @@ export async function probeAiCredential(credential: AiCredential, modelId: strin
   await compatibleGeneration(credential, modelId, 'Reply with the JSON {"ok":true} and nothing else.', [], 'ping', 0, 16, null);
 }
 
-export async function validateAiProviderCredential(provider: AiProviderId, apiKey: string) {
+export async function validateAiProviderCredential(provider: AiProviderId, apiKey: string, baseUrl = '') {
   const headers: Record<string, string> = { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' };
   let url = '';
   if (provider === 'anthropic') {
@@ -610,6 +667,8 @@ export async function validateAiProviderCredential(provider: AiProviderId, apiKe
     delete headers.Authorization;
   } else if (provider === 'openrouter') {
     url = 'https://openrouter.ai/api/v1/auth/key';
+  } else if (provider === 'custom') {
+    url = `${await customEndpoint(baseUrl)}/models`;
   } else if (provider === 'mimo') {
     const response = await fetch(openAiCompatibleEndpoints.mimo, {
       method: 'POST',
@@ -623,18 +682,18 @@ export async function validateAiProviderCredential(provider: AiProviderId, apiKe
     const base = openAiCompatibleEndpoints[provider].replace(/\/chat\/completions$/, '').replace(/\/v1\/chat\/completions$/, '/v1');
     url = `${base}/models`;
   }
-  const response = await fetch(url, { headers, signal: AbortSignal.timeout(10_000) });
+  const response = await fetch(url, { headers, redirect: provider === 'custom' ? 'error' : 'follow', signal: AbortSignal.timeout(10_000) });
   if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? 'AI_CREDENTIAL_REJECTED' : 'AI_PROVIDER_UNAVAILABLE');
   return true;
 }
 
-export async function storeAiCredential(input: { projectId: string; accessToken: string; workspaceId: string; ownerId: string; provider: AiProviderId; apiKey: string }) {
+export async function storeAiCredential(input: { projectId: string; accessToken: string; workspaceId: string; ownerId: string; provider: AiProviderId; apiKey: string; baseUrl?: string }) {
   const now = new Date().toISOString();
-  const encrypted = await encryptJson({ provider: input.provider, apiKey: input.apiKey, createdAt: now } satisfies AiCredential, process.env.CONNECTOR_ENCRYPTION_KEY || '');
+  const encrypted = await encryptJson({ provider: input.provider, apiKey: input.apiKey, ...(input.baseUrl ? { baseUrl: input.baseUrl } : {}), createdAt: now } satisfies AiCredential, process.env.CONNECTOR_ENCRYPTION_KEY || '');
   const hint = input.apiKey.length > 4 ? `••••${input.apiKey.slice(-4)}` : 'Stored';
   await commitWrites(input.projectId, input.accessToken, [
     { update: { name: documentName(input.projectId, `workspaces/${input.workspaceId}/connectorVault/ai_${input.provider}`), fields: { provider: stringValue(input.provider), ownerId: stringValue(input.ownerId), ciphertext: stringValue(encrypted.ciphertext), iv: stringValue(encrypted.iv), updatedAt: timestampValue(now) } } },
-    { update: { name: documentName(input.projectId, `workspaces/${input.workspaceId}/connections/ai_${input.provider}`), fields: { provider: stringValue(`ai_${input.provider}`), category: stringValue('ai_model'), displayName: stringValue(input.provider), status: stringValue('connected'), health: stringValue('healthy'), credentialState: stringValue('stored_server_side'), connectionMode: stringValue('byok'), keyHint: stringValue(hint), connectedBy: stringValue(input.ownerId), updatedAt: timestampValue(now) } } },
+    { update: { name: documentName(input.projectId, `workspaces/${input.workspaceId}/connections/ai_${input.provider}`), fields: { provider: stringValue(`ai_${input.provider}`), category: stringValue('ai_model'), displayName: stringValue(input.provider), status: stringValue('connected'), health: stringValue('healthy'), credentialState: stringValue('stored_server_side'), connectionMode: stringValue('byok'), keyHint: stringValue(hint), ...(input.baseUrl ? { endpoint: stringValue(new URL(input.baseUrl).host) } : {}), connectedBy: stringValue(input.ownerId), updatedAt: timestampValue(now) } } },
   ]);
   return hint;
 }
@@ -647,5 +706,5 @@ export async function removeAiCredential(projectId: string, accessToken: string,
 }
 
 export function aiConnectionSummary(document: FirestoreDocument | null, provider: AiProviderId) {
-  return { provider, connected: fieldString(document, 'status') === 'connected', health: fieldString(document, 'health'), keyHint: fieldString(document, 'keyHint') };
+  return { provider, connected: fieldString(document, 'status') === 'connected', health: fieldString(document, 'health'), keyHint: fieldString(document, 'keyHint'), endpoint: fieldString(document, 'endpoint') };
 }

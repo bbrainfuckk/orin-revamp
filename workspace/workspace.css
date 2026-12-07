@@ -1335,6 +1335,7 @@
 .studio-provider-vault > header strong { color: #344239; font-size: 0.875rem; }
 .studio-provider-vault > header span { margin-top: 3px; color: #77837b; font-size: 0.75rem; }
 .studio-provider-vault > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; }
+.studio-provider-vault > div.has-endpoint { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; }
 .studio-provider-vault > div input { min-width: 0; height: 40px; padding: 0 11px; color: #2c3930; background: #fff; border: 1px solid #d5ddd7; border-radius: 8px; outline: 0; font: 600 0.8125rem inherit; }
 .studio-provider-vault > div button, .studio-provider-vault > button { display: inline-flex; min-height: 40px; padding: 0 11px; align-items: center; justify-content: center; gap: 6px; color: #f3f6f4; background: #26332a; border: 0; border-radius: 8px; font: 680 0.8125rem inherit; cursor: pointer; }
 .studio-provider-vault > button { width: max-content; color: #75534d; background: #f8efed; border: 1px solid #ead7d3; }
@@ -1791,7 +1792,7 @@
   .studio-followup-grid label:last-child { grid-column: 1 / -1; }
   .studio-usage-card { grid-template-columns: 1fr; }
   .studio-usage-card > div { border-right: 0; border-bottom: 1px solid #374139; }
-  .studio-provider-vault > div { grid-template-columns: 1fr; }
+  .studio-provider-vault > div, .studio-provider-vault > div.has-endpoint { grid-template-columns: 1fr; }
   .studio-question { grid-template-columns: 28px minmax(0, 1fr); }
   .studio-question > span { width: 26px; height: 26px; }
   .studio-question h2 { font-size: 2rem; }
