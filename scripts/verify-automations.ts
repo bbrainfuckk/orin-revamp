@@ -76,10 +76,11 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const status = commit(JSON.parse(String(init?.body)).writes);
     return reply(status === 200 ? { writeResults: [] } : { error: { code: status } }, status);
   }
-  if (rest === ':runQuery') {
+  if (rest.endsWith(':runQuery')) {
     const query = JSON.parse(String(init?.body)).structuredQuery;
-    const due = query.where.fieldFilter.value.timestampValue;
-    return reply(under(query.from[0].collectionId).filter((document) => document.fields.scheduledAt.timestampValue <= due).map((document) => ({ document })));
+    const parent = rest.slice(1, -':runQuery'.length);
+    const due = query.where?.fieldFilter.value.timestampValue;
+    return reply(under(`${parent ? `${parent}/` : ''}${query.from[0].collectionId}`).filter((document) => !due || document.fields.scheduledAt.timestampValue <= due).map((document) => ({ document })));
   }
   const path = rest.slice(1);
   if (path.split('/').length % 2) return reply({ documents: under(path).filter((document) => !document.name.slice(root.length + path.length + 1).includes('/')) });
@@ -278,5 +279,33 @@ const response = { setHeader: () => undefined, status(code: number) { statusCode
 await widgetHandler({ method: 'POST', headers: {}, body: { mode: 'task_update', action: 'complete_task', workspaceId: 'personal_attacker', taskId: 'task_12345678901234567890', requestId: 'request_1234567890' } }, response);
 assert.equal(statusCode, 401);
 assert.deepEqual(payload, { ok: false, error: 'Sign in again to manage this inbox.' });
+
+// A website may use its own chat window: its page can read the reply, and a visitor session works only from the site it was issued to.
+process.env.WIDGET_SIGNING_SECRET = 'widget-signing-secret-for-tests-0123456789';
+const widgetKey = 'ow_test_widget_key_0123456789';
+const site = 'https://shop.example';
+put(`publicWidgets/${widgetKey}`, { status: text('active'), workspaceId: text(workspace), agentId: text('agent_test_12345678'), allowedOrigins: list([text(site)]) });
+const fromSite = async (method: string, origin: string, body: Value = {}, query: Record<string, string> = {}) => {
+  const seen = { status: 0, json: undefined as any, headers: {} as Record<string, string> };
+  const res = { setHeader: (name: string, value: string) => { seen.headers[name] = value; }, status(code: number) { seen.status = code; return res; }, json(value: unknown) { seen.json = value; }, end() {} };
+  await widgetHandler({ method, headers: { origin }, query, body }, res);
+  return seen;
+};
+const visitor = await fromSite('POST', site, {}, { action: 'session', key: widgetKey });
+assert.equal(visitor.status, 200);
+assert.equal((await fromSite('POST', 'https://other.example', {}, { action: 'session', key: widgetKey })).status, 403);
+const preflight = await fromSite('OPTIONS', site);
+assert.equal(preflight.status, 204);
+assert.equal(preflight.headers['Access-Control-Allow-Origin'], site);
+assert.equal(preflight.headers['Access-Control-Allow-Headers'], 'Content-Type');
+const chat = { token: visitor.json.token, widgetKey, requestId: 'request_1234567890', message: 'Hello' };
+const stolen = await fromSite('POST', 'https://other.example', chat);
+assert.equal(stolen.status, 401);
+assert.equal((await fromSite('POST', 'https://other.example', { mode: 'widget_sync', token: chat.token, widgetKey, after: new Date().toISOString() })).status, 401);
+// From its own site the session is accepted, so the request gets as far as the AI, which is not published in this test.
+const own = await fromSite('POST', site, chat);
+assert.deepEqual([own.status, own.json.error, own.headers['Access-Control-Allow-Origin']], [409, 'This ORIN AI is not published.', site]);
+const synced = await fromSite('POST', site, { mode: 'widget_sync', token: chat.token, widgetKey, after: new Date().toISOString() });
+assert.deepEqual([synced.status, synced.json.messages], [200, []]);
 
 console.log(`ORIN automations self-test passed (${under(`${base}/automationRuns`).length} runs: keyword match, a condition that skips, a wait that resumes, an old one-action automation, failed steps with their reasons).`);

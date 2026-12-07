@@ -333,6 +333,9 @@ async function anthropicGeneration(credential: AiCredential, modelId: string, sy
   return { text, provider: 'anthropic', model: modelId, inputTokens: Number(payload.usage?.input_tokens || estimatedTokens(system + proof + message)), outputTokens: Number(payload.usage?.output_tokens || estimatedTokens(text)), latencyMs: Date.now() - startedAt, estimatedCostUsd: 0, priceKnown: false } satisfies RoutedGeneration;
 }
 
+// Settings an OpenAI model has refused, kept while this server instance is warm so the next reply skips the retry.
+const refusedOpenAiSettings = new Map<string, Set<string>>();
+
 async function compatibleGeneration(credential: AiCredential, modelId: string, system: string, history: ChatMessage[], message: string, temperature: number, maxTokens: number, qorx: QorxResolution | null) {
   if (credential.provider === 'anthropic') return anthropicGeneration(credential, modelId, system, history, message, temperature, maxTokens, qorx);
   const startedAt = Date.now();
@@ -344,21 +347,36 @@ async function compatibleGeneration(credential: AiCredential, modelId: string, s
   if (credential.provider === 'cerebras') headers['X-Cerebras-Version-Patch'] = '2';
   const proof = qorxPromptBlock(qorx);
   const directModel = directModelId(credential.provider, modelId);
-  const response = await fetch(openAiCompatibleEndpoints[credential.provider], {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      model: directModel,
-      messages: structuredMessages(system, history, message, qorx),
-      temperature,
-      ...(credential.provider === 'mimo' ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }),
-      response_format: { type: 'json_object' },
-      ...(credential.provider === 'qwen' && /^qwen3\./.test(directModel) ? { enable_thinking: false } : {}),
-      ...(credential.provider === 'openai' ? { prompt_cache_key: prismAnchorKey('openai', directModel, stableSystem(system)) } : {}),
-    }),
-    signal: AbortSignal.timeout(18_000),
-  });
-  const payload = await response.json().catch(() => ({})) as { choices?: Array<{ message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number } };
+  const openai = credential.provider === 'openai';
+  // OpenAI's newer models think before they answer unless told not to, and the thinking is counted against the
+  // reply limit, so a chat reply would come back empty. They are told not to think.
+  // ponytail: a model that cannot switch thinking off (GPT-5, the o series) has the setting dropped below and may
+  // still spend the limit on thinking; raise that AI's reply limit, or move chat to the Responses API, if one is used.
+  const body: Record<string, unknown> = {
+    model: directModel,
+    messages: structuredMessages(system, history, message, qorx),
+    temperature,
+    ...(credential.provider === 'mimo' || openai ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }),
+    response_format: { type: 'json_object' },
+    ...(credential.provider === 'qwen' && /^qwen3\./.test(directModel) ? { enable_thinking: false } : {}),
+    ...(openai ? { prompt_cache_key: prismAnchorKey('openai', directModel, stableSystem(system)) } : {}),
+    ...(openai && /^(gpt-[5-9]|o\d)/.test(directModel) ? { reasoning_effort: 'none' } : {}),
+  };
+  const refused = refusedOpenAiSettings.get(directModel) || new Set<string>();
+  if (openai) refused.forEach((setting) => delete body[setting]);
+  type Completion = { choices?: Array<{ message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number }; error?: { param?: string } };
+  const send = async () => {
+    const reply = await fetch(openAiCompatibleEndpoints[credential.provider], { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(18_000) });
+    return [reply, await reply.json().catch(() => ({})) as Completion] as const;
+  };
+  let [response, payload] = await send();
+  // Which optional settings an OpenAI model accepts differs from model to model. One it refuses is left out and
+  // the question is asked again, and remembered, so changing the model never needs a code change.
+  for (let retry = 0; openai && retry < 2 && response.status === 400 && ['temperature', 'reasoning_effort', 'prompt_cache_key'].includes(payload.error?.param || ''); retry += 1) {
+    delete body[payload.error!.param!];
+    refusedOpenAiSettings.set(directModel, refused.add(payload.error!.param!));
+    [response, payload] = await send();
+  }
   if (!response.ok) {
     console.warn('AI provider rejected the request', { provider: credential.provider, model: directModel, status: response.status });
     throw new Error(response.status === 401 || response.status === 403 ? 'AI_CREDENTIAL_REJECTED' : response.status === 402 ? 'AI_PROVIDER_NO_CREDIT' : response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_PROVIDER_UNAVAILABLE');

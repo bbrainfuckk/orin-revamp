@@ -5788,6 +5788,7 @@ async function anthropicGeneration(credential, modelId, system, history, message
   const text = clean7(payload.content?.find((part) => part.type === "text")?.text, 4e3);
   return { text, provider: "anthropic", model: modelId, inputTokens: Number(payload.usage?.input_tokens || estimatedTokens(system + proof + message)), outputTokens: Number(payload.usage?.output_tokens || estimatedTokens(text)), latencyMs: Date.now() - startedAt, estimatedCostUsd: 0, priceKnown: false };
 }
+var refusedOpenAiSettings = /* @__PURE__ */ new Map();
 async function compatibleGeneration(credential, modelId, system, history, message, temperature, maxTokens, qorx) {
   if (credential.provider === "anthropic") return anthropicGeneration(credential, modelId, system, history, message, temperature, maxTokens, qorx);
   const startedAt = Date.now();
@@ -5799,21 +5800,29 @@ async function compatibleGeneration(credential, modelId, system, history, messag
   if (credential.provider === "cerebras") headers["X-Cerebras-Version-Patch"] = "2";
   const proof = qorxPromptBlock(qorx);
   const directModel = directModelId(credential.provider, modelId);
-  const response = await fetch(openAiCompatibleEndpoints[credential.provider], {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      model: directModel,
-      messages: structuredMessages(system, history, message, qorx),
-      temperature,
-      ...credential.provider === "mimo" ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens },
-      response_format: { type: "json_object" },
-      ...credential.provider === "qwen" && /^qwen3\./.test(directModel) ? { enable_thinking: false } : {},
-      ...credential.provider === "openai" ? { prompt_cache_key: prismAnchorKey("openai", directModel, stableSystem(system)) } : {}
-    }),
-    signal: AbortSignal.timeout(18e3)
-  });
-  const payload = await response.json().catch(() => ({}));
+  const openai = credential.provider === "openai";
+  const body = {
+    model: directModel,
+    messages: structuredMessages(system, history, message, qorx),
+    temperature,
+    ...credential.provider === "mimo" || openai ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens },
+    response_format: { type: "json_object" },
+    ...credential.provider === "qwen" && /^qwen3\./.test(directModel) ? { enable_thinking: false } : {},
+    ...openai ? { prompt_cache_key: prismAnchorKey("openai", directModel, stableSystem(system)) } : {},
+    ...openai && /^(gpt-[5-9]|o\d)/.test(directModel) ? { reasoning_effort: "none" } : {}
+  };
+  const refused = refusedOpenAiSettings.get(directModel) || /* @__PURE__ */ new Set();
+  if (openai) refused.forEach((setting) => delete body[setting]);
+  const send = async () => {
+    const reply = await fetch(openAiCompatibleEndpoints[credential.provider], { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(18e3) });
+    return [reply, await reply.json().catch(() => ({}))];
+  };
+  let [response, payload] = await send();
+  for (let retry = 0; openai && retry < 2 && response.status === 400 && ["temperature", "reasoning_effort", "prompt_cache_key"].includes(payload.error?.param || ""); retry += 1) {
+    delete body[payload.error.param];
+    refusedOpenAiSettings.set(directModel, refused.add(payload.error.param));
+    [response, payload] = await send();
+  }
   if (!response.ok) {
     console.warn("AI provider rejected the request", { provider: credential.provider, model: directModel, status: response.status });
     throw new Error(response.status === 401 || response.status === 403 ? "AI_CREDENTIAL_REJECTED" : response.status === 402 ? "AI_PROVIDER_NO_CREDIT" : response.status === 429 ? "AI_RATE_LIMITED" : "AI_PROVIDER_UNAVAILABLE");

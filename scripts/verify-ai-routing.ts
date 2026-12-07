@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import aiHandler from '../api/agents/ai';
-import { aiProviderIds, estimateProviderGenerationCost, getAiModelCatalog } from '../server/ai-router';
+import { aiProviderIds, estimateProviderGenerationCost, getAiModelCatalog, probeAiCredential } from '../server/ai-router';
 import { orinConversationPersona } from '../server/orin-persona';
 import { extractKnowledgeText } from '../server/knowledge-import';
 import { prismAnchorKey, qorxDocumentsFromConfig, qorxPromptBlock } from '../server/qorx-client';
@@ -44,5 +44,24 @@ const sweep = responseCapture();
 await aiHandler({ method: 'POST', headers: {}, query: { action: 'sweep' }, body: {} }, sweep.response);
 assert.equal(sweep.read().code, 403);
 assert.deepEqual(sweep.read().payload, { ok: false, error: 'Forbidden' });
+
+// An OpenAI model is told not to think, gets the reply limit under the name it accepts, and a setting it refuses is dropped and remembered.
+const realFetch = globalThis.fetch;
+const sent: Array<Record<string, unknown>> = [];
+globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+  const body = JSON.parse(String(init?.body));
+  sent.push(body);
+  return 'temperature' in body
+    ? new Response(JSON.stringify({ error: { param: 'temperature', code: 'unsupported_value' } }), { status: 400 })
+    : new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }), { status: 200 });
+}) as typeof fetch;
+await probeAiCredential({ provider: 'openai', apiKey: 'test-key' }, 'openai/gpt-6-luna');
+await probeAiCredential({ provider: 'openai', apiKey: 'test-key' }, 'openai/gpt-6-luna');
+globalThis.fetch = realFetch;
+assert.deepEqual(sent.map((body) => [body.model, body.max_completion_tokens, body.max_tokens, body.reasoning_effort, 'temperature' in body]), [
+  ['gpt-6-luna', 16, undefined, 'none', true],
+  ['gpt-6-luna', 16, undefined, 'none', false],
+  ['gpt-6-luna', 16, undefined, 'none', false],
+]);
 
 console.log('Secure multi-model routing and scheduled follow-up boundaries passed.');

@@ -72,7 +72,7 @@ type WidgetSession = {
   expiresAt: number;
 };
 type CerebrasResponse = { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string } };
-type AgentReply = { reply: string; needs_handoff: boolean; reason: string; route?: { model: string; latencyMs: number; qorx?: { latencyMs: number } } };
+type AgentReply = { reply: string; needs_handoff: boolean; reason: string; route?: { model: string; latencyMs: number; qorx?: { latencyMs: number; coverage?: string; quarksUsed?: number; indexedTokens?: number; usedTokens?: number; omittedTokens?: number; contextReductionX?: number } } };
 type MetaPageCredential = {
   id: string;
   name: string;
@@ -182,6 +182,12 @@ async function verifySession(value: unknown, widgetKey: string) {
     || parsed.expiresAt - parsed.issuedAt > 2 * 60 * 60 * 1000 + 60_000
   ) throw new Error('INVALID_SESSION');
   return parsed;
+}
+
+// A visitor session works only from the site it was issued to, or from the ORIN chat bubble.
+function sessionFromItsSite(session: WidgetSession, origin: string) {
+  if (origin && origin !== 'https://orin.idra-ai.com' && origin !== session.origin) throw new Error('INVALID_SESSION');
+  return session;
 }
 
 async function googleAccessToken() {
@@ -695,10 +701,10 @@ async function testStudioReply(req: ApiRequest, body: MessageBody) {
   };
 }
 
-async function syncWidgetReplies(body: MessageBody) {
+async function syncWidgetReplies(body: MessageBody, origin: string) {
   const widgetKey = cleanText(body.widgetKey, 100);
   if (!/^ow_[A-Za-z0-9_-]{20,80}$/.test(widgetKey)) throw new Error('INVALID_REQUEST');
-  const session = await verifySession(body.token, widgetKey);
+  const session = sessionFromItsSite(await verifySession(body.token, widgetKey), origin);
   const after = typeof body.after === 'string' ? new Date(body.after) : null;
   if (!after || Number.isNaN(after.getTime()) || after.getTime() < session.issuedAt - 60_000) throw new Error('INVALID_REQUEST');
   const { projectId, accessToken } = await googleAccessToken();
@@ -1762,6 +1768,21 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (queryValue(req.query?.action) === 'session') return handleWidgetSession(req, res);
+  // A website may use its own chat window instead of the ORIN chat bubble, so its page is allowed to read
+  // the reply. A message still needs a session, and sessions are only issued to the sites the widget allows.
+  // Signed-in team requests stay same-site: the Authorization header is not allowed across sites.
+  const origin = headerValue(req, 'origin');
+  if (origin && origin !== 'https://orin.idra-ai.com') {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Max-Age', '600');
+    res.setHeader('Vary', 'Origin');
+    if (req.method === 'OPTIONS') {
+      res.status(204);
+      return res.end?.();
+    }
+  }
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
@@ -1771,7 +1792,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const body = requestBody(req);
     requestMode = cleanText(body.mode, 40);
     if (body.mode === 'studio_test') return res.status(200).json(await testStudioReply(req, body));
-    if (body.mode === 'widget_sync') return res.status(200).json(await syncWidgetReplies(body));
+    if (body.mode === 'widget_sync') return res.status(200).json(await syncWidgetReplies(body, origin));
     if (body.mode === 'team_access') return res.status(200).json(await handleTeamAccess(req, body));
     if (body.mode === 'task_update') return res.status(200).json(await handleTaskUpdate(req, body));
     if (body.mode === 'team_reply' || body.mode === 'mark_read' || body.mode === 'resume_ai' || body.mode === 'crm_update' || body.mode === 'refresh_identity') return res.status(200).json(await handleTeamConversation(req, body));
@@ -1779,7 +1800,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const requestId = cleanText(body.requestId, 128);
     const message = cleanText(body.message, 1_200);
     if (!/^ow_[A-Za-z0-9_-]{20,80}$/.test(widgetKey) || !/^[A-Za-z0-9_-]{12,128}$/.test(requestId) || !message) throw new Error('INVALID_REQUEST');
-    const session = await verifySession(body.token, widgetKey);
+    const session = sessionFromItsSite(await verifySession(body.token, widgetKey), origin);
     const { projectId, accessToken } = await googleAccessToken();
     const [, widget] = await Promise.all([
       enforceRateLimit(projectId, accessToken, session),
@@ -1840,7 +1861,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const automationContext = automationEvents.length ? loadAutomationContext(projectId, accessToken, workspaceId) : undefined;
     const automationTasks = automationEvents.map((event) => deliverAutomationEvent(projectId, accessToken, event, automationContext));
     if (automationTasks.length) waitUntil(Promise.allSettled(automationTasks).then(() => undefined));
-    return res.status(200).json({ ok: true, reply: result.reply, handoff: result.needs_handoff, conversationId, cursor: new Date(session.issuedAt).toISOString() });
+    const proof = result.route?.qorx;
+    return res.status(200).json({
+      ok: true, reply: result.reply, handoff: result.needs_handoff, conversationId, cursor: new Date(session.issuedAt).toISOString(),
+      // How much of the saved knowledge this answer used, for a site that shows it beside the reply.
+      ...(proof ? { knowledge: { coverage: proof.coverage, sources: proof.quarksUsed, indexedTokens: proof.indexedTokens, usedTokens: proof.usedTokens, omittedTokens: proof.omittedTokens, reductionX: proof.contextReductionX, latencyMs: proof.latencyMs } } : {}),
+    });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : '';
     if (message === 'INVALID_REQUEST') return res.status(400).json({ ok: false, error: requestMode === 'team_access' ? 'Check the team details and try again.' : 'Enter a message and try again.' });
